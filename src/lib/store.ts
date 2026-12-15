@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { ytCtl } from "./ytplayer";
-import { keepAlive } from "./keepalive";
+import { bgSeek, keepAlive } from "./keepalive";
 import type { Artist, Playlist, Track, User } from "./types";
 
 export type Repeat = "off" | "all" | "one";
@@ -26,6 +26,10 @@ type State = {
   current: Track | null;
   /** true = no (working) clip for the current track: play the audio and show the cover instead of video */
   coverOnly: boolean;
+  /** true = the page is hidden and the <audio> stream carries the music (hybrid player, see lib/bgaudio.tsx) */
+  bg: boolean;
+  /** last state reported by the YouTube player (-1 unstarted, 1 playing, 2 paused, 3 buffering, 5 cued) */
+  playerState: number;
   playing: boolean;
   buffering: boolean;
   time: number;
@@ -78,6 +82,8 @@ export const useStore = create<State>((set, get) => ({
   index: -1,
   current: null,
   coverOnly: false,
+  bg: false,
+  playerState: -1,
   playing: false,
   buffering: false,
   time: 0,
@@ -175,7 +181,8 @@ export const useStore = create<State>((set, get) => ({
   },
 
   seek: (t) => {
-    ytCtl.seek(t);
+    if (get().bg) bgSeek(t);
+    else ytCtl.seek(t);
     set({ time: t });
   },
 
@@ -237,6 +244,12 @@ export const useStore = create<State>((set, get) => ({
 
   onPlayerState: (s) => {
     // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
+    set({ playerState: s });
+    // in the background the audio stream plays instead — the clip must stay silent
+    if (get().bg) {
+      if (s === 1) ytCtl.pause();
+      return;
+    }
     if (s === 0) get().next(true);
     else if (s === 1) {
       errorStreak = 0;
@@ -249,6 +262,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   onPlayerError: () => {
+    if (get().bg) return; // the clip is not the sound source right now
     const skipAfterError = () => {
       errorStreak++;
       const { queue } = get();
