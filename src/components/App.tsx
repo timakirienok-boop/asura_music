@@ -10,6 +10,7 @@ import AlbumCard from "./AlbumCard";
 import QueuePanel from "./QueuePanel";
 import PlayerBar from "./PlayerBar";
 import SourceMenu from "./SourceMenu";
+import ProfilePanel from "./ProfilePanel";
 import SearchPanel from "./SearchPanel";
 import HomePanel from "./HomePanel";
 import ImportPanel from "./ImportPanel";
@@ -33,6 +34,7 @@ export default function App() {
   const root = useRef<HTMLDivElement>(null);
   const panel = useStore((s) => s.panel);
   const sourceMenu = useStore((s) => s.sourceMenu);
+  const profileOpen = useStore((s) => s.profileOpen);
   const current = useStore((s) => s.current);
 
   // ---------- real loading, reported to the preloader ----------
@@ -106,7 +108,10 @@ export default function App() {
   const onDone = useCallback(() => {
     setIntro(false);
     const st = useStore.getState();
-    setTimeout(() => st.openHome(), 700);
+    // don't yank the home panel over the profile if it was opened during the intro
+    setTimeout(() => {
+      if (!useStore.getState().profileOpen) useStore.getState().openHome();
+    }, 700);
     if (!st.user && !sessionStorage.getItem("aura_auth_seen")) {
       sessionStorage.setItem("aura_auth_seen", "1");
       setTimeout(() => {
@@ -123,6 +128,7 @@ export default function App() {
       const st = useStore.getState();
       if (e.key === "Escape") {
         if (st.authOpen) useStore.setState({ authOpen: false });
+        else if (st.profileOpen) useStore.setState({ profileOpen: false });
         else if (st.sourceMenu) useStore.setState({ sourceMenu: false });
         else useStore.setState({ panel: null });
         return;
@@ -158,11 +164,12 @@ export default function App() {
       <AlbumCard />
       <QueuePanel />
 
-      {(panel || sourceMenu) && <div className="fixed inset-0 z-[28]" onClick={() => useStore.setState({ panel: null, sourceMenu: false })} />}
+      {(panel || sourceMenu || profileOpen) && <div className="fixed inset-0 z-[28]" onClick={() => useStore.setState({ panel: null, sourceMenu: false, profileOpen: false })} />}
       <HomePanel />
       <SearchPanel />
       <ImportPanel />
       <SourceMenu />
+      <ProfilePanel />
       <PlayerBar />
       <AuthModal />
       <Toast />

@@ -278,6 +278,11 @@ input[type="range"].vol::-webkit-slider-thumb {
   will-change: transform, opacity;
 }
 
+/* phone-only bits (hidden on desktop) */
+.show-xs {
+  display: none;
+}
+
 /* ============================================================
    MOBILE ONLY — everything below lives inside max-width media
    queries, desktop (>=641px) rendering is untouched.
@@ -332,12 +337,25 @@ input[type="range"].vol::-webkit-slider-thumb {
     width: min(148px, 42vw) !important;
     border-radius: 18px;
   }
-  /* bottom sheets: full-width, above the bar, safe-area aware */
+  /* bottom sheets: full-width, above the two-row player bar, safe-area aware */
   .panel-home,
   .panel-search,
-  .panel-import {
+  .panel-import,
+  .panel-profile,
+  .source-menu {
     width: 96.5vw !important;
-    bottom: calc(90px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(142px + env(safe-area-inset-bottom)) !important;
+  }
+  .source-menu {
+    width: 280px !important;
+  }
+  /* more opaque sheets: the album card behind them made the text hard to read */
+  .panel-home .glass-strong,
+  .panel-search .glass-strong,
+  .panel-import .glass-strong,
+  .panel-profile .glass-strong,
+  .source-menu .glass-strong {
+    background: rgba(14, 11, 24, 0.92);
   }
   .panel-home .scroll-y,
   .panel-search .scroll-y {
@@ -345,15 +363,68 @@ input[type="range"].vol::-webkit-slider-thumb {
     padding-left: 14px;
     padding-right: 14px;
   }
-  /* player bar: tighter, respects the home-indicator area */
+  /* profile: taller header, so the list gets a little less room */
+  .panel-profile .scroll-y {
+    max-height: 46dvh !important;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .panel-profile .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  /* all three tabs must fit a phone screen */
+  .profile-tabs {
+    padding-left: 6px;
+    padding-right: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .profile-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .profile-tabs > button {
+    padding-left: 10px;
+    padding-right: 10px;
+    font-size: 13.5px;
+  }
+  .hide-xs {
+    display: none !important;
+  }
+  .show-xs {
+    display: inline !important;
+  }
+  /* player bar: two rows — track + progress on top, controls below */
   #bar {
     bottom: max(8px, env(safe-area-inset-bottom));
     width: 96.5vw;
   }
   #bar .glass-strong {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "info info info"
+      "src ctl act";
+    align-items: center;
+    column-gap: 4px;
+    row-gap: 6px;
     border-radius: 22px;
-    padding: 7px 8px;
-    gap: 4px;
+    padding: 8px;
+  }
+  .bar-src {
+    grid-area: src;
+  }
+  .bar-ctl {
+    grid-area: ctl;
+    justify-self: center;
+  }
+  .bar-info {
+    grid-area: info;
+    margin-left: 0;
+    margin-right: 0;
+  }
+  .bar-act {
+    grid-area: act;
   }
   /* 16px inputs stop iOS Safari from auto-zooming on focus */
   .ph-input,

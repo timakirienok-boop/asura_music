@@ -53,7 +53,7 @@ export default function BeatNotes() {
         let top: number;
         if (zone < 0.5) {
           left = 4 + Math.random() * 92; // bottom edge, vw
-          top = 76 + Math.random() * 10; // vh
+          top = (mobile ? 58 : 76) + Math.random() * 10; // vh — higher on phones, where the bar is two rows tall
         } else if (zone < 0.75) {
           left = Math.random() < 0.5 ? 2 + Math.random() * 5 : 93 + Math.random() * 5;
           top = 18 + Math.random() * 58;

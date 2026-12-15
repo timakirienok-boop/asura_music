@@ -37,6 +37,8 @@ type State = {
   homeView: HomeView;
   sourceMenu: boolean;
   authOpen: boolean;
+  /** profile / cabinet panel */
+  profileOpen: boolean;
   importPlatform: string;
   toast: string | null;
 
@@ -87,6 +89,7 @@ export const useStore = create<State>((set, get) => ({
   homeView: { kind: "browse" },
   sourceMenu: false,
   authOpen: false,
+  profileOpen: false,
   importPlatform: "auto",
   toast: null,
 
@@ -214,8 +217,9 @@ export const useStore = create<State>((set, get) => ({
     } catch {}
   },
 
-  setPanel: (p) => set((s) => ({ panel: s.panel === p ? null : p, sourceMenu: false })),
-  openHome: (v) => set({ panel: "home", sourceMenu: false, homeView: v ?? { kind: "browse" } }),
+  // panels are mutually exclusive: opening one closes the profile cabinet
+  setPanel: (p) => set((s) => ({ panel: s.panel === p ? null : p, sourceMenu: false, profileOpen: false })),
+  openHome: (v) => set({ panel: "home", sourceMenu: false, profileOpen: false, homeView: v ?? { kind: "browse" } }),
 
   showToast: (m) => {
     clearTimeout(toastTimer);

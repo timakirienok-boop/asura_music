@@ -110,6 +110,21 @@ export const CloseI = mk(
   </g>,
 );
 export const CheckI = mk(<path {...stroke} d="m4 12.5 5 5L20 6.5" />);
+export const PlusI = mk(<path {...stroke} d="M12 5v14M5 12h14" />);
+export const TrashI = mk(
+  <g {...stroke}>
+    <path d="M4 7h16" />
+    <path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2" />
+    <path d="M6.5 7l.8 12a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8l.8-12" />
+    <path d="M10 11v5.5M14 11v5.5" />
+  </g>,
+);
+export const EditI = mk(
+  <g {...stroke}>
+    <path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3Z" />
+    <path d="m14.5 6.5 3 3" />
+  </g>,
+);
 export const NoteI = mk(<path d="M9 18V6.5l11-2.2V16M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm11-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z" {...stroke} />);
 export const SparkI = mk(
   <path {...stroke} d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" />,

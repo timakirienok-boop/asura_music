@@ -1,15 +1,32 @@
 import nodemailer from "nodemailer";
 
 function html(code: string, name: string) {
-  return `<!doctype html><html><body style="margin:0;background:#07060d;font-family:Inter,Segoe UI,Arial,sans-serif;color:#fff">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#07060d;padding:40px 0"><tr><td align="center">
-    <table width="440" cellpadding="0" cellspacing="0" style="background:linear-gradient(145deg,#1b1030,#0d0a18);border:1px solid #2c2150;border-radius:24px;padding:36px">
-      <tr><td style="font-size:13px;letter-spacing:6px;color:#ff5fa2;font-weight:700">AURA</td></tr>
-      <tr><td style="padding-top:18px;font-size:22px;font-weight:700">Привет, ${name.replace(/[<>&]/g, "")}!</td></tr>
-      <tr><td style="padding-top:10px;font-size:14px;line-height:1.6;color:#b9b0d6">Введите этот код, чтобы подтвердить почту и войти в плеер. Код действует 10 минут.</td></tr>
-      <tr><td align="center" style="padding:28px 0"><div style="display:inline-block;padding:16px 28px;border-radius:16px;background:rgba(255,95,162,.12);border:1px solid rgba(255,95,162,.5);font-size:36px;letter-spacing:12px;font-weight:800;color:#fff">${code}</div></td></tr>
-      <tr><td style="font-size:12px;color:#7d7499">Если это были не вы — просто проигнорируйте письмо.</td></tr>
-    </table></td></tr></table></body></html>`;
+  // Built for maximum legibility in every mail client (incl. dark-mode apps):
+  // light card + solid mid-tone code plate (readable with white OR black digits),
+  // bgcolor attributes instead of rgba/gradients, color-scheme pinned to light,
+  // and the code repeated once more as plain dark text on the white card.
+  const safeName = name.replace(/[<>&]/g, "");
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
+  <title>Код подтверждения AURA</title></head>
+  <body style="margin:0;padding:0;background-color:#e9e7fa;font-family:Inter,Segoe UI,Arial,sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#e9e7fa" style="background-color:#e9e7fa">
+    <tr><td align="center" style="padding:36px 12px">
+      <table role="presentation" width="440" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #ddd6fe;border-radius:24px">
+        <tr><td style="padding:34px 36px 8px;font-size:13px;letter-spacing:6px;color:#d81b73;font-weight:700">AURA</td></tr>
+        <tr><td style="padding:14px 36px 0;font-size:22px;font-weight:700;color:#17102b">Привет, ${safeName}!</td></tr>
+        <tr><td style="padding:10px 36px 0;font-size:14px;line-height:1.6;color:#5b5470">Введите этот код, чтобы подтвердить почту и войти в плеер. Код действует 10 минут.</td></tr>
+        <tr><td align="center" style="padding:26px 36px 6px">
+          <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+            <td bgcolor="#d81b73" align="center" style="background-color:#d81b73;border-radius:14px;padding:18px 28px">
+              <span style="font-size:34px;line-height:1;letter-spacing:10px;padding-left:10px;font-weight:800;color:#ffffff !important;-webkit-text-fill-color:#ffffff">${code}</span>
+            </td></tr></table>
+        </td></tr>
+        <tr><td align="center" style="padding:8px 36px 0;font-size:17px;color:#17102b">Ваш код: <b style="letter-spacing:3px">${code}</b></td></tr>
+        <tr><td style="padding:22px 36px 34px;font-size:12px;line-height:1.5;color:#8a84a3">Если это были не вы — просто проигнорируйте письмо.</td></tr>
+      </table>
+    </td></tr></table></body></html>`;
 }
 
 export const mailConfigured = () => Boolean(process.env.SMTP_HOST || process.env.RESEND_API_KEY);

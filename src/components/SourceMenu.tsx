@@ -20,7 +20,7 @@ export default function SourceMenu() {
   return (
     <>
       {open && <div className="fixed inset-0 z-[29]" onClick={() => useStore.setState({ sourceMenu: false })} />}
-      <Presence open={open} origin="left" className="fixed bottom-[104px] z-40 w-[280px] max-w-[92vw] sm:bottom-[112px]" style={{ left: "max(8px, calc(50% - min(500px, 47.5vw)))" }}>
+      <Presence open={open} origin="left" className="source-menu fixed bottom-[104px] z-40 w-[280px] max-w-[92vw] sm:bottom-[112px]" style={{ left: "max(8px, calc(50% - min(500px, 47.5vw)))" }}>
         <div className="glass-strong rounded-[26px] p-2">
           <div data-stagger className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
             Перенести музыку из

@@ -1,18 +1,14 @@
 "use client";
 import { useStore } from "@/lib/store";
-import { LogoutI, UserI } from "./icons";
+import { UserI } from "./icons";
 
 export default function TopBar() {
   const user = useStore((s) => s.user);
+  const profileOpen = useStore((s) => s.profileOpen);
 
-  const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    useStore.setState({ user: null, liked: {}, playlists: [], likedTracks: [] });
-    useStore.getState().showToast("Вы вышли из аккаунта");
-  };
-
+  // z-[29]: above the panel backdrop (z-28) so the profile / login buttons stay clickable while a panel is open
   return (
-    <div data-intro id="top" className="fixed inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-4">
+    <div data-intro id="top" className="fixed inset-x-0 top-0 z-[29] flex items-center justify-between px-5 py-4">
       <div className="flex items-center gap-2.5">
         <svg width="30" height="30" viewBox="0 0 120 120">
           <defs>
@@ -29,15 +25,18 @@ export default function TopBar() {
       </div>
 
       {user ? (
-        <div className="glass flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-2">
+        <button
+          className="glass hit flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-1.5 sm:pr-3"
+          aria-label="Профиль"
+          title="Профиль"
+          onClick={() => useStore.setState((s) => ({ profileOpen: !s.profileOpen, panel: null, sourceMenu: false }))}
+          style={profileOpen ? { boxShadow: "0 0 0 1px var(--accent), 0 0 24px var(--accent-glow)" } : undefined}
+        >
           <span className="grid h-8 w-8 place-items-center rounded-full text-[13px] font-bold" style={{ background: "linear-gradient(135deg,hsl(var(--h) 95% 60%),hsl(calc(var(--h) + 50) 90% 50%))" }}>
             {user.name.slice(0, 1).toUpperCase()}
           </span>
           <span className="hide-sm max-w-[120px] truncate text-[13px] font-semibold">{user.name}</span>
-          <button className="icon-btn !h-8 !w-8" onClick={logout} aria-label="Выйти">
-            <LogoutI size={16} />
-          </button>
-        </div>
+        </button>
       ) : (
         <button className="glass hit flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold" onClick={() => useStore.setState({ authOpen: true })}>
           <UserI size={16} /> Войти

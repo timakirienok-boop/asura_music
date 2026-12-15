@@ -80,11 +80,11 @@ export default function PlayerBar() {
   return (
     <div data-intro id="bar" className="fixed bottom-4 left-1/2 z-30 w-[min(1000px,95vw)] -translate-x-1/2 sm:bottom-6">
       <div className="glass-strong flex items-center gap-1.5 rounded-[28px] px-2.5 py-2.5 sm:gap-2 sm:px-3" style={{ boxShadow: "0 30px 80px -20px hsl(var(--h) 100% 50% / .5), 0 0 calc(14px + var(--beat) * 30px) hsl(var(--h) 100% 55% / calc(.18 + var(--beat) * .38)), inset 0 0 0 calc(1px + var(--beat) * 1px) hsl(var(--h) 100% 65% / calc(.12 + var(--beat) * .35)), inset 0 1px 0 rgba(255,255,255,.2)" }}>
-        <button aria-label="Источник" className="hit shrink-0 rounded-2xl p-1.5" onClick={() => useStore.setState((st) => ({ sourceMenu: !st.sourceMenu, panel: st.sourceMenu ? st.panel : st.panel === "import" ? null : st.panel }))}>
+        <button aria-label="Источник" className="bar-src hit shrink-0 rounded-2xl p-1.5" onClick={() => useStore.setState((st) => ({ sourceMenu: !st.sourceMenu, profileOpen: false, panel: st.sourceMenu ? st.panel : st.panel === "import" ? null : st.panel }))}>
           <BrandIcon id="youtube" size={30} />
         </button>
 
-        <div className="flex shrink-0 items-center">
+        <div className="bar-ctl flex shrink-0 items-center">
           <button aria-label="Назад" className="icon-btn" onClick={s.prev}>
             <PrevI size={22} />
           </button>
@@ -102,18 +102,21 @@ export default function PlayerBar() {
           </button>
         </div>
 
-        <div className="mx-1 flex min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white/[0.06] px-2.5 py-1.5">
+        <div className="bar-info mx-1 flex min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white/[0.06] px-2.5 py-1.5">
           <Cover src={current?.cover} seed={current?.title ?? "x"} className="h-11 w-11 shrink-0" rounded="rounded-lg" />
           <div className="min-w-0 flex-1">
             <div ref={titleRef} className="flex min-w-0 items-baseline gap-2">
               <span className="truncate text-[14px] font-semibold leading-tight">{current ? current.title : "Не играет"}</span>
               <span className="hide-sm truncate text-[12px] text-white/60">{current ? current.artist : "Включите что-нибудь"}</span>
             </div>
+            <div className="show-xs">
+              <span className="block truncate text-[11px] leading-tight text-white/60">{current ? current.artist : "Включите что-нибудь"}</span>
+            </div>
             <Progress />
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center">
+        <div className="bar-act flex shrink-0 items-center">
           <button aria-label="Нравится" className={`icon-btn ${isLiked ? "on" : ""}`} onClick={() => current && s.toggleLike(current)}>
             {isLiked ? <HeartFillI size={20} /> : <HeartI size={20} />}
           </button>

@@ -106,7 +106,7 @@ export default function HomePanel() {
               </button>
             );
           })}
-          <div className="ml-auto mb-2 text-[11px] text-white/40">{catalog.length} треков · {artists.length} исполнителей</div>
+          <div className="hide-sm ml-auto mb-2 text-[11px] text-white/40">{catalog.length} треков · {artists.length} исполнителей</div>
         </div>
 
         <div ref={body} className="scroll-y max-h-[58vh] px-5 py-4">
