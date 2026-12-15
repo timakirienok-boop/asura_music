@@ -288,6 +288,15 @@ input[type="range"].vol::-webkit-slider-thumb {
    queries, desktop (>=641px) rendering is untouched.
    ============================================================ */
 @media (max-width: 640px) {
+  /* one column: top bar → clock → album card → sheets → player bar */
+  :root {
+    --bar-h: 124px; /* two-row player bar */
+    --sheet-bottom: calc(var(--bar-h) + 8px);
+  }
+  /* keyboard open: the bar is hidden behind it, sheets sit right above the keys */
+  html.kb-open {
+    --sheet-bottom: 8px;
+  }
   html,
   body {
     height: 100dvh;
@@ -317,34 +326,37 @@ input[type="range"].vol::-webkit-slider-thumb {
       inset 0 0 0 calc(1.5px + var(--beat) * 2px) hsl(var(--h) 100% 62% / calc(0.45 + var(--beat) * 0.45)),
       inset 0 0 calc(46px + var(--beat) * 44px) 2px hsl(var(--h) 100% 55% / calc(0.3 + var(--beat) * 0.4));
   }
-  /* compact clock so it stops eating half the screen */
+
+  /* clock sits under the top bar — it no longer collides with the logo / login button */
   #clock {
-    top: 8px !important;
+    top: 62px !important;
   }
   #clock > div:first-child {
-    font-size: 10.5px;
+    font-size: 10px;
     letter-spacing: 0.18em;
+    margin-bottom: 2px;
   }
   #clock .clock {
-    font-size: clamp(52px, 14.5vh, 76px) !important;
+    font-size: clamp(42px, 11vh, 60px) !important;
     -webkit-text-stroke-width: 1.2px;
   }
-  /* album card smaller and a bit higher, clear of the clock */
+  /* album card: centred in the free space between the clock and the bar */
   #album {
-    top: 45% !important;
+    top: 47% !important;
   }
   #album > div > div {
-    width: min(148px, 42vw) !important;
+    width: min(150px, 42vw) !important;
     border-radius: 18px;
   }
-  /* bottom sheets: full-width, above the two-row player bar, safe-area aware */
+
+  /* ---------- bottom sheets (follow the keyboard via --kb) ---------- */
   .panel-home,
   .panel-search,
   .panel-import,
   .panel-profile,
   .source-menu {
     width: 96.5vw !important;
-    bottom: calc(142px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(var(--kb, 0px) + var(--sheet-bottom)) !important;
   }
   .source-menu {
     width: 280px !important;
@@ -359,13 +371,13 @@ input[type="range"].vol::-webkit-slider-thumb {
   }
   .panel-home .scroll-y,
   .panel-search .scroll-y {
-    max-height: 50dvh !important;
+    max-height: min(50dvh, calc(100dvh - var(--kb, 0px) - var(--sheet-bottom) - 110px)) !important;
     padding-left: 14px;
     padding-right: 14px;
   }
   /* profile: taller header, so the list gets a little less room */
   .panel-profile .scroll-y {
-    max-height: 46dvh !important;
+    max-height: min(46dvh, calc(100dvh - var(--kb, 0px) - var(--sheet-bottom) - 210px)) !important;
     padding-left: 14px;
     padding-right: 14px;
   }
@@ -394,7 +406,8 @@ input[type="range"].vol::-webkit-slider-thumb {
   .show-xs {
     display: inline !important;
   }
-  /* player bar: two rows — track + progress on top, controls below */
+
+  /* ---------- player bar: two rows — track + progress on top, controls below ---------- */
   #bar {
     bottom: max(8px, env(safe-area-inset-bottom));
     width: 96.5vw;
@@ -426,19 +439,51 @@ input[type="range"].vol::-webkit-slider-thumb {
   .bar-act {
     grid-area: act;
   }
+
+  /* ---------- auth: bottom sheet that stays above the keyboard ---------- */
+  .auth-modal {
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: var(--kb, 0px) !important;
+    width: 100% !important;
+    translate: none !important;
+  }
+  .auth-modal .glass-strong {
+    border-radius: 26px 26px 0 0 !important;
+    max-height: calc(100dvh - var(--kb, 0px) - 16px);
+    overflow-y: auto;
+    scroll-padding-bottom: 70px; /* a focused field never ends up under the sticky button */
+    padding: 20px 18px calc(20px + env(safe-area-inset-bottom)) !important;
+  }
+  .auth-modal h2 {
+    font-size: 27px !important;
+  }
+
+  /* the primary button stays reachable while the sheet scrolls above the keyboard */
+  .auth-modal .btn-accent {
+    position: sticky;
+    bottom: 0;
+    box-shadow:
+      0 10px 30px -10px var(--accent-glow),
+      0 8px 16px rgba(5, 4, 10, 0.85);
+  }
+
+  /* add-to-playlist popover: bottom sheet too */
+  .profile-popover {
+    left: 3vw !important;
+    right: 3vw !important;
+    top: auto !important;
+    bottom: calc(var(--kb, 0px) + 12px) !important;
+    width: auto !important;
+    translate: none !important;
+  }
+
   /* 16px inputs stop iOS Safari from auto-zooming on focus */
   .ph-input,
   input,
   textarea {
     font-size: 16px;
-  }
-  /* auth sheet fits small screens, code cells stay tappable */
-  .auth-modal {
-    width: 94vw !important;
-  }
-  .auth-modal .glass-strong {
-    padding: 20px 18px !important;
-    border-radius: 24px;
   }
   /* comfortable touch targets */
   .icon-btn {
@@ -451,7 +496,7 @@ input[type="range"].vol::-webkit-slider-thumb {
 }
 @media (max-width: 380px) {
   #clock .clock {
-    font-size: clamp(44px, 12.5vh, 62px) !important;
+    font-size: clamp(38px, 10vh, 52px) !important;
   }
   #album > div > div {
     width: min(132px, 44vw) !important;

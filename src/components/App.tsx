@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useStore } from "@/lib/store";
-import { loadYouTubeAPI } from "@/lib/ytplayer";
+import { loadYouTubeAPI, ytCtl } from "@/lib/ytplayer";
+import { keepAlive, mountKeepAlive } from "@/lib/keepalive";
+import { useKeyboardInset } from "@/lib/keyboard";
 import Preloader from "./Preloader";
 import Stage from "./Stage";
 import Clock from "./Clock";
@@ -35,6 +37,8 @@ export default function App() {
   const panel = useStore((s) => s.panel);
   const sourceMenu = useStore((s) => s.sourceMenu);
   const profileOpen = useStore((s) => s.profileOpen);
+  const playing = useStore((s) => s.playing);
+  useKeyboardInset();
   const current = useStore((s) => s.current);
 
   // ---------- real loading, reported to the preloader ----------
@@ -100,7 +104,8 @@ export default function App() {
     tl.fromTo(q("#clock"), { y: -80, opacity: 0, filter: "blur(18px)", scale: 1.08 }, { y: 0, opacity: 1, filter: "blur(0px)", scale: 1, duration: 1.5 }, 0.1)
       .fromTo(q("#top"), { y: -40, opacity: 0 }, { y: 0, opacity: 1, duration: 1 }, 0.3)
       .fromTo(q("#queue"), { x: -90, opacity: 0 }, { x: 0, opacity: 1, duration: 1.2 }, 0.35)
-      .fromTo(q("#bar"), { y: 120, opacity: 0, scale: 0.92 }, { y: 0, opacity: 1, scale: 1, duration: 1.3 }, 0.25)
+      .fromTo(q("#bar"), { opacity: 0 }, { opacity: 1, duration: 0.8 }, 0.25)
+      .fromTo(q("#bar > div"), { y: 120, scale: 0.92 }, { y: 0, scale: 1, duration: 1.3 }, 0.25)
       .to("[data-intro]:not(#clock):not(#top):not(#queue):not(#bar)", { opacity: 1, duration: 1.4, ease: "power2.out" }, 0)
       .fromTo(".floor-glow", { yPercent: 40, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1.8 }, 0.1);
   }, []);
@@ -143,13 +148,70 @@ export default function App() {
       else if (e.key === "ArrowLeft" && !typing && e.shiftKey) st.prev();
     };
     window.addEventListener("keydown", onKey);
+    // lock screen / notification / headset controls
     if ("mediaSession" in navigator) {
-      navigator.mediaSession.setActionHandler("play", () => useStore.getState().toggle());
-      navigator.mediaSession.setActionHandler("pause", () => useStore.getState().toggle());
-      navigator.mediaSession.setActionHandler("nexttrack", () => useStore.getState().next(false));
-      navigator.mediaSession.setActionHandler("previoustrack", () => useStore.getState().prev());
+      const ms = navigator.mediaSession;
+      const st = () => useStore.getState();
+      const on = (action: MediaSessionAction, fn: (d: MediaSessionActionDetails) => void) => {
+        try {
+          ms.setActionHandler(action, fn);
+        } catch {}
+      };
+      on("play", () => st().toggle());
+      on("pause", () => st().toggle());
+      on("nexttrack", () => st().next(false));
+      on("previoustrack", () => st().prev());
+      on("seekbackward", () => st().seek(Math.max(0, st().time - 10)));
+      on("seekforward", () => st().seek(Math.min(st().duration || 1e9, st().time + 10)));
+      on("seekto", (d) => typeof d.seekTime === "number" && st().seek(d.seekTime));
+      on("stop", () => {
+        ytCtl.pause();
+        keepAlive(false);
+        useStore.setState({ playing: false });
+      });
     }
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // background audio session + OS playback state
+  useEffect(() => mountKeepAlive(), []);
+  useEffect(() => {
+    if ("mediaSession" in navigator) navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+  }, [playing]);
+
+  // iOS suspends a page the moment the screen locks, which stops the YouTube video — so on
+  // iPhone / iPad the screen is kept awake while music plays. Android keeps playing in the
+  // background on its own and needs no lock.
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+    if (!isIOS || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let dead = false;
+    const sync = () => {
+      const want = useStore.getState().playing && document.visibilityState === "visible";
+      if (want && !lock) {
+        navigator.wakeLock
+          .request("screen")
+          .then((l) => {
+            if (dead) l.release().catch(() => {});
+            else lock = l;
+          })
+          .catch(() => {});
+      } else if (!want && lock) {
+        lock.release().catch(() => {});
+        lock = null;
+      }
+    };
+    sync();
+    const unsub = useStore.subscribe(sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      dead = true;
+      unsub();
+      document.removeEventListener("visibilitychange", sync);
+      lock?.release().catch(() => {});
+    };
   }, []);
 
   useEffect(() => {

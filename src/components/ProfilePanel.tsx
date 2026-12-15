@@ -607,7 +607,7 @@ export default function ProfilePanel() {
       {open && addFor && (
         <>
           <div className="fixed inset-0 z-[44] bg-black/45" onClick={() => setAddFor(null)} />
-          <div className="glass-strong fixed left-1/2 top-1/2 z-[45] w-[min(360px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-[26px] p-4">
+          <div className="profile-popover glass-strong fixed left-1/2 top-1/2 z-[45] w-[min(360px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-[26px] p-4">
             <div className="flex items-center justify-between">
               <div className="text-[15px] font-bold">Добавить в плейлист</div>
               <button className="icon-btn !h-8 !w-8" onClick={() => setAddFor(null)} aria-label="Закрыть">

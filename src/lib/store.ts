@@ -1,6 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { ytCtl } from "./ytplayer";
+import { keepAlive } from "./keepalive";
 import type { Artist, Playlist, Track, User } from "./types";
 
 export type Repeat = "off" | "all" | "one";
@@ -108,6 +109,7 @@ export const useStore = create<State>((set, get) => ({
     errorStreak = 0;
     fallbackTried.delete(t.ytId); // a fresh manual play may try the cover fallback again
     ytCtl.load(t.ytId);
+    keepAlive(true); // inside the click: keeps the audio session alive in the background
     set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), playing: true, buffering: true, time: 0, duration: t.duration });
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -135,6 +137,7 @@ export const useStore = create<State>((set, get) => ({
       if (repeat === "all" || !auto) n = 0;
       else {
         ytCtl.pause();
+        keepAlive(false);
         set({ playing: false });
         return;
       }
@@ -161,8 +164,13 @@ export const useStore = create<State>((set, get) => ({
       else if (queue.length) get().play(queue, 0);
       return;
     }
-    if (playing) ytCtl.pause();
-    else ytCtl.play();
+    if (playing) {
+      ytCtl.pause();
+      keepAlive(false);
+    } else {
+      ytCtl.play();
+      keepAlive(true);
+    }
     set({ playing: !playing });
   },
 
@@ -232,9 +240,12 @@ export const useStore = create<State>((set, get) => ({
     if (s === 0) get().next(true);
     else if (s === 1) {
       errorStreak = 0;
+      keepAlive(true);
       set({ playing: true, buffering: false, duration: ytCtl.duration() || get().duration });
-    } else if (s === 2) set({ playing: false });
-    else if (s === 3) set({ buffering: true });
+    } else if (s === 2) {
+      keepAlive(false);
+      set({ playing: false });
+    } else if (s === 3) set({ buffering: true });
   },
 
   onPlayerError: () => {
@@ -243,6 +254,7 @@ export const useStore = create<State>((set, get) => ({
       const { queue } = get();
       if (errorStreak > Math.min(queue.length, 4)) {
         get().showToast("Не удалось воспроизвести — трек недоступен, и аудиоверсии не нашлось");
+        keepAlive(false);
         set({ playing: false, buffering: false });
         return;
       }

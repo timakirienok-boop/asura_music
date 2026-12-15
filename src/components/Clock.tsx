@@ -25,8 +25,10 @@ export default function Clock() {
     ? now.toLocaleDateString("ru-RU", { weekday: "short", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())
     : "";
 
+  // full-width box (no CSS translate): GSAP animates this element, and centring a
+  // translated element with GSAP breaks on odd pixel widths
   return (
-    <div data-intro id="clock" className="pointer-events-none fixed left-1/2 top-[3.5vh] z-10 -translate-x-1/2 text-center select-none">
+    <div data-intro id="clock" className="pointer-events-none fixed inset-x-0 top-[3.5vh] z-10 text-center select-none">
       <div className="mb-1 text-[13px] font-medium tracking-[0.22em] text-white/80 uppercase sm:text-[15px]" style={{ textShadow: "0 2px 14px rgba(0,0,0,.6)" }}>
         {date}
       </div>

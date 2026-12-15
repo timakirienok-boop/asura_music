@@ -11,7 +11,13 @@ export const metadata: Metadata = {
   description: "Полные треки, клипы вместо обложек, импорт из Spotify и SoundCloud.",
 };
 
-export const viewport: Viewport = { themeColor: "#05040a" };
+export const viewport: Viewport = {
+  themeColor: "#05040a",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover", // notch / home-indicator safe areas
+  interactiveWidget: "resizes-content", // Android: the layout shrinks with the keyboard, sheets stay above it
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

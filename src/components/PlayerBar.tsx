@@ -123,7 +123,7 @@ export default function PlayerBar() {
           <button aria-label="Поиск" className={`icon-btn ${s.panel === "search" ? "on" : ""}`} onClick={() => s.setPanel("search")}>
             <SearchI size={20} />
           </button>
-          <button aria-label="Библиотека" className={`icon-btn hide-sm ${s.panel === "home" ? "on" : ""}`} onClick={() => s.setPanel("home")}>
+          <button aria-label="Библиотека" className={`icon-btn ${s.panel === "home" ? "on" : ""}`} onClick={() => s.setPanel("home")}>
             <HomeI size={20} />
           </button>
           <button aria-label="Перенос музыки" className={`icon-btn hide-sm ${s.panel === "import" ? "on" : ""}`} onClick={() => s.setPanel("import")}>

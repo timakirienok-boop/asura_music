@@ -56,9 +56,13 @@ export function Presence({
   }, [open, mounted, origin]);
 
   if (!mounted) return null;
+  // The positioned root (className / style) is never touched by GSAP: centring with CSS
+  // `translate: -50%` on an animated element breaks whenever its width is an odd number of px.
   return (
-    <div ref={ref} className={className} style={{ ...style, opacity: 0 }}>
-      {children}
+    <div className={className} style={style}>
+      <div ref={ref} style={{ opacity: 0 }}>
+        {children}
+      </div>
     </div>
   );
 }

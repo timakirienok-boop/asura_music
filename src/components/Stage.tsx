@@ -39,12 +39,19 @@ export default function Stage() {
   // progress polling
   useEffect(() => {
     if (!ytReady) return;
+    let tick = 0;
     const id = setInterval(() => {
       const st = useStore.getState();
       if (!st.current) return;
       const t = ytCtl.time();
       const d = ytCtl.duration();
       if (st.playing) useStore.setState({ time: t, ...(d > 5 ? { duration: d } : {}) });
+      // lock-screen / notification progress — once a second is plenty
+      if (++tick % 4 === 0 && d > 0 && navigator.mediaSession?.setPositionState) {
+        try {
+          navigator.mediaSession.setPositionState({ duration: d, playbackRate: 1, position: Math.min(Math.max(0, t), d) });
+        } catch {}
+      }
     }, 250);
     return () => clearInterval(id);
   }, [ytReady]);
