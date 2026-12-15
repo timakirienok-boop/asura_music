@@ -1,40 +1,57 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
-const databaseUrl = process.env.DATABASE_URL;
-
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required (Neon: postgresql://user:pass@ep-xxx.neon.tech/db?sslmode=require)");
-}
-
 const globalForDb = globalThis as typeof globalThis & {
   __arenaNextJsPostgresqlPool?: Pool;
   __auraSchemaReady?: Promise<void>;
 };
 
-// Neon (and most hosted Postgres) requires TLS; local Postgres does not.
-const needsSsl = /neon\.tech|sslmode=require|ssl=true/i.test(databaseUrl);
-
-export const pool =
-  globalForDb.__arenaNextJsPostgresqlPool ??
-  new Pool({
-    connectionString: databaseUrl,
-    ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
-    max: 5,
-    idleTimeoutMillis: 20_000,
-    connectionTimeoutMillis: 10_000, // Neon may need a moment to wake a suspended compute
-  });
-
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__arenaNextJsPostgresqlPool = pool;
+function getDatabaseUrl(): string {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    // Thrown lazily (on first query), never at import time — Next.js imports this
+    // module while collecting page data at build time, before env vars from the
+    // hosting platform's project settings are necessarily available to check.
+    throw new Error("DATABASE_URL is required (Neon: postgresql://user:pass@ep-xxx.neon.tech/db?sslmode=require)");
+  }
+  return url;
 }
 
-export const db = drizzle(pool);
+function getPool(): Pool {
+  if (!globalForDb.__arenaNextJsPostgresqlPool) {
+    const databaseUrl = getDatabaseUrl();
+    // Neon (and most hosted Postgres) requires TLS; local Postgres does not.
+    const needsSsl = /neon\.tech|sslmode=require|ssl=true/i.test(databaseUrl);
+    globalForDb.__arenaNextJsPostgresqlPool = new Pool({
+      connectionString: databaseUrl,
+      ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+      max: 5,
+      idleTimeoutMillis: 20_000,
+      connectionTimeoutMillis: 10_000, // Neon may need a moment to wake a suspended compute
+    });
+  }
+  return globalForDb.__arenaNextJsPostgresqlPool;
+}
+
+// `pool` / `db` are lazy proxies: touching a property creates the real pool/client
+// on demand instead of at import time, so importing this module never throws.
+export const pool = new Proxy({} as Pool, {
+  get(_t, prop, receiver) {
+    return Reflect.get(getPool(), prop, receiver);
+  },
+}) as Pool;
+
+export const db = new Proxy({} as ReturnType<typeof drizzle>, {
+  get(_t, prop, receiver) {
+    const real = drizzle(getPool());
+    return Reflect.get(real, prop, receiver);
+  },
+}) as ReturnType<typeof drizzle>;
 
 /** Creates all tables on first use (idempotent) so a fresh Neon database works with no manual migration. */
 export function ensureSchema(): Promise<void> {
   if (!globalForDb.__auraSchemaReady) {
-    globalForDb.__auraSchemaReady = pool
+    globalForDb.__auraSchemaReady = getPool()
       .query(
         `
 CREATE TABLE IF NOT EXISTS users (
