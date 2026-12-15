@@ -1,8 +1,10 @@
-import fs from "node:fs";
-import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { artists, tracks } from "@/db/schema";
+// Statically imported (not read via fs at runtime): fs.readFileSync with a process.cwd()-relative
+// path is invisible to Next.js's file tracing, so on Vercel the data file was silently missing from
+// the serverless function bundle and seeding exited early with zero tracks and no error.
+import catalogData from "@/data/catalog.json";
 
 export type TrackDTO = {
   id?: number;
@@ -41,9 +43,7 @@ export function ensureSeed() {
   if (!seeding) {
     seeding = (async () => {
       const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(tracks).where(eq(tracks.source, "catalog"));
-      const file = path.join(process.cwd(), "src/data/catalog.json");
-      if (!fs.existsSync(file)) return;
-      const cat = JSON.parse(fs.readFileSync(file, "utf8")) as Catalog;
+      const cat = catalogData as Catalog;
       if (n >= cat.tracks.length) return;
       for (let i = 0; i < cat.artists.length; i += 50) {
         await db
