@@ -18,12 +18,10 @@ import {
   requestBackgroundAudio,
 } from "./keepalive";
 
-type T = { ytId: string; artist: string; title: string; duration: number };
+type T = { ytId: string; artist: string; title: string; duration: number; scId?: string };
 type Fail = "no-stream" | "blocked" | null;
 
 const canPlayHls = () => !!document.createElement("audio").canPlayType("application/vnd.apple.mpegurl");
-const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-const hasAudioSession = () => "audioSession" in (navigator as object);
 
 /**
  * Hybrid player: on screen the YouTube clip plays as usual; when the page is hidden (app
@@ -47,6 +45,7 @@ export default function BackgroundAudio() {
     let errYt = "";
     let errCount = 0;
     let fail: Fail = null; // why the hand-over did not happen (reported when the listener is back)
+    let attempted = false; // the hand-over code really ran while hidden (false = the page was frozen)
     let tickN = 0;
     let syncTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -54,6 +53,7 @@ export default function BackgroundAudio() {
       if (!force && url && url.ytId === t.ytId && Date.now() - url.at < 120_000) return url.url || null;
       try {
         const qs = new URLSearchParams({ ytId: t.ytId, artist: t.artist, title: t.title, duration: String(t.duration || 0) });
+        if (t.scId) qs.set("scId", t.scId);
         const r = await fetch(`/api/audio?${qs}`);
         const j = r.ok ? await r.json() : null;
         let u = typeof j?.url === "string" ? j.url : "";
@@ -76,12 +76,15 @@ export default function BackgroundAudio() {
         if (!document.hidden || !s.playing || s.current?.ytId !== t.ytId) return;
         if (!u) {
           fail = "no-stream";
+          note("У этого трека нет свободной аудиоверсии — в фоне он не играет");
           return;
         }
         if (!(await bgPlay(u, pos))) {
           fail = "blocked";
+          note("Браузер не разрешил запустить звук в фоне");
           return;
         }
+        note("Фон работает: играет аудиоверсия из SoundCloud");
         anchorPause(); // the stream is playing now, the silent anchor is no longer needed
         bg = true;
         bgYt = t.ytId;
@@ -107,6 +110,10 @@ export default function BackgroundAudio() {
         useStore.setState({ buffering: true });
         watch();
       }
+    }
+
+    function note(text: string) {
+      if (st().bgNote !== text) useStore.setState({ bgNote: text });
     }
 
     /** The stream link died or the stream stalled: ask for a fresh link and continue from the same place. */
@@ -147,25 +154,29 @@ export default function BackgroundAudio() {
         if (hidden !== document.hidden) return; // visibility flipped meanwhile — that event runs its own sync
         const s = st();
         if (document.hidden) {
+          attempted = true;
           if (!s.playing || !s.current) {
             if (bg) stopBg(false);
             return;
           }
           if (starting || (bg && s.current.ytId === bgYt)) return;
           // some browsers (Android) let the clip keep playing in the background — then leave it alone
-          if (!bg && s.playerState === 1 && ytCtl.time() - tRef > 0.3) return;
+          if (!bg && s.playerState === 1 && ytCtl.time() - tRef > 0.3) {
+            note("Фон работает: браузер продолжил играть клип");
+            return;
+          }
           // a new track starts from its beginning; otherwise continue from where the sound is now
           startBg(s.current, s.time || ytCtl.time());
         } else {
           if (bg) stopBg(true);
           else if (wasPlaying && s.current) {
+            if (!attempted) note("Страница была заморожена браузером — звук в фоне не успел включиться");
             ytCtl.play();
             if (!s.playing) useStore.setState({ playing: true, buffering: true });
             watch();
           }
           if (fail === "no-stream") s.showToast("У этого трека нет фоновой версии — музыка играет, пока приложение открыто");
           else if (fail === "blocked") s.showToast("Не удалось запустить звук в фоне — попробуйте свернуть приложение ещё раз");
-          else if (wasPlaying && isIOS() && !hasAudioSession()) s.showToast("Для фона на iPhone нужна iOS 16.4 или новее");
           fail = null;
           wasPlaying = false;
         }
@@ -173,7 +184,10 @@ export default function BackgroundAudio() {
     }
 
     const onVis = () => {
-      if (document.hidden) wasPlaying = st().playing;
+      if (document.hidden) {
+        wasPlaying = st().playing;
+        attempted = false;
+      }
       sync();
     };
     document.addEventListener("visibilitychange", onVis);

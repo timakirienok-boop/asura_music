@@ -1,6 +1,6 @@
 import { fetchYouTubePlaylist, isEmbeddable, searchYouTube, ytThumb, type YTResult } from "./youtube";
 
-export type Meta = { title: string; artist: string; ytId?: string; duration?: number; cover?: string; album?: string };
+export type Meta = { title: string; artist: string; ytId?: string; duration?: number; cover?: string; album?: string; scId?: string };
 export type SourceData = {
   platform: "spotify" | "soundcloud" | "youtube" | "apple";
   name: string;
@@ -15,6 +15,8 @@ export type ResolvedTrack = {
   cover: string;
   duration: number;
   source: string;
+  /** id of the original SoundCloud track (imports from SoundCloud) — lets the background player use it directly */
+  scId?: string;
 };
 
 const UA =
@@ -124,7 +126,7 @@ async function readSoundCloud(url: string): Promise<SourceData> {
       artist = parts[0];
       title = parts.slice(1).join(" - ");
     }
-    return { title, artist, cover: (d.artwork_url ?? "").replace("-large", "-t500x500") };
+    return { title, artist, cover: (d.artwork_url ?? "").replace("-large", "-t500x500"), scId: d.id ? String(d.id) : undefined };
   };
   const playlist = hydration.find((h) => h.hydratable === "playlist")?.data;
   if (playlist) {
@@ -230,6 +232,7 @@ export async function resolveItem(m: Meta, source: string): Promise<ResolvedTrac
       cover: m.cover || dz?.cover || ytThumb(m.ytId),
       duration: m.duration ?? 0,
       source,
+      scId: m.scId,
     };
   }
   const baseTitle = m.title.replace(/\(.*?\)|\[.*?\]/g, " ");
@@ -266,6 +269,7 @@ export async function resolveItem(m: Meta, source: string): Promise<ResolvedTrac
         cover: m.cover || dz?.cover || c.r.thumb,
         duration: c.r.duration,
         source,
+        scId: m.scId,
       };
     }
   }

@@ -70,10 +70,11 @@ CREATE TABLE IF NOT EXISTS artists (
 CREATE UNIQUE INDEX IF NOT EXISTS artists_slug_idx ON artists (slug);
 CREATE TABLE IF NOT EXISTS tracks (
   id serial PRIMARY KEY, yt_id text NOT NULL, title text NOT NULL, artist text NOT NULL, album text NOT NULL DEFAULT '',
-  cover text NOT NULL DEFAULT '', duration integer NOT NULL DEFAULT 0, has_clip boolean NOT NULL DEFAULT true, bpm integer NOT NULL DEFAULT 0, source text NOT NULL DEFAULT 'catalog',
+  cover text NOT NULL DEFAULT '', duration integer NOT NULL DEFAULT 0, has_clip boolean NOT NULL DEFAULT true, bpm integer NOT NULL DEFAULT 0, sc_id text, source text NOT NULL DEFAULT 'catalog',
   created_at timestamp NOT NULL DEFAULT now());
 ALTER TABLE tracks ADD COLUMN IF NOT EXISTS has_clip boolean NOT NULL DEFAULT true;
 ALTER TABLE tracks ADD COLUMN IF NOT EXISTS bpm integer NOT NULL DEFAULT 0;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS sc_id text;
 CREATE UNIQUE INDEX IF NOT EXISTS tracks_yt_idx ON tracks (yt_id);
 CREATE INDEX IF NOT EXISTS tracks_artist_idx ON tracks (artist);
 CREATE TABLE IF NOT EXISTS likes (

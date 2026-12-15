@@ -17,6 +17,7 @@ export type TrackDTO = {
   source: string;
   hasClip?: boolean;
   bpm?: number;
+  scId?: string;
 };
 
 export type ArtistDTO = { id: number; name: string; slug: string; genre: string; image: string; aliases: string };
@@ -33,6 +34,7 @@ export function toDTO(r: typeof tracks.$inferSelect): TrackDTO {
     source: r.source,
     hasClip: r.hasClip,
     bpm: r.bpm || undefined,
+    scId: r.scId || undefined,
   };
 }
 
@@ -96,11 +98,17 @@ export async function upsertTrack(t: Omit<TrackDTO, "id">) {
       duration: Math.max(0, Math.round(t.duration || 0)),
       hasClip: t.hasClip ?? true,
       bpm: t.bpm ?? 0,
+      scId: t.scId ?? null,
       source: t.source || "web",
     })
     .onConflictDoNothing()
     .returning();
   if (inserted[0]) return inserted[0];
   const [row] = await db.select().from(tracks).where(eq(tracks.ytId, t.ytId)).limit(1);
+  // a track first seen without its SoundCloud origin gets it on the next import
+  if (row && !row.scId && t.scId) {
+    const [updated] = await db.update(tracks).set({ scId: t.scId }).where(eq(tracks.id, row.id)).returning();
+    return updated ?? row;
+  }
   return row;
 }

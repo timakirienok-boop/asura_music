@@ -46,6 +46,8 @@ type State = {
   profileOpen: boolean;
   /** subtitles column (lyrics) */
   lyricsOpen: boolean;
+  /** result of the last background hand-over, shown in the profile */
+  bgNote: string | null;
   importPlatform: string;
   toast: string | null;
 
@@ -101,6 +103,7 @@ export const useStore = create<State>((set, get) => ({
   authOpen: false,
   profileOpen: false,
   lyricsOpen: false,
+  bgNote: null,
   importPlatform: "auto",
   toast: null,
 
@@ -121,7 +124,7 @@ export const useStore = create<State>((set, get) => ({
     ytCtl.load(t.ytId);
     keepAlive(true); // inside the click: keeps the audio session alive in the background
     bgBless(); // …and lets the background-music element play later without a tap (iOS)
-    set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), playing: true, buffering: true, time: 0, duration: t.duration });
+    set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), playing: true, buffering: true, time: 0, duration: t.duration, bgNote: null });
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: t.title,

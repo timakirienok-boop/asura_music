@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { scRank, scSearch, scStreamUrl, scStreams } from "@/lib/soundcloud";
+import { scRank, scSearch, scStreamUrl, scStreams, type ScTrack } from "@/lib/soundcloud";
 
 export const dynamic = "force-dynamic";
 
@@ -36,10 +36,11 @@ function remember(ytId: string, found: Found | null, trackId: number | null) {
 }
 
 /**
- * Background audio for the hybrid player: finds the current track on SoundCloud and returns a
- * direct stream link. The browser plays it through <audio> while the page is hidden, where the
- * YouTube clip cannot play (see lib/bgaudio.tsx).
- * GET /api/audio?ytId=…&artist=…&title=…&duration=…
+ * Background audio for the hybrid player: returns a direct audio stream for the track.
+ * 1) the original SoundCloud track when the track was imported from SoundCloud (scId);
+ * 2) otherwise a search on SoundCloud — official uploads are often DRM-protected, so the
+ *    first few candidates are tried in turn until one has a playable stream.
+ * GET /api/audio?ytId=…&artist=…&title=…&duration=…[&scId=…]
  */
 export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
@@ -47,21 +48,34 @@ export async function GET(req: NextRequest) {
   const artist = (p.get("artist") ?? "").trim().slice(0, 120);
   const title = (p.get("title") ?? "").trim().slice(0, 200);
   const duration = Number(p.get("duration") ?? 0) || 0;
-  if (!ytId || !title) return Response.json({ url: null, error: "bad request" }, { status: 400 });
+  const scId = (p.get("scId") ?? "").trim();
+  if (!title) return Response.json({ url: null, error: "bad request" }, { status: 400 });
 
   const hit = urlCache.get(ytId);
   if (hit && Date.now() - hit.at < URL_TTL) return Response.json(hit.found ? { ...hit.found, cached: true } : { url: null, cached: true });
 
   try {
+    if (/^\d{1,12}$/.test(scId)) {
+      const direct = await streamFor(Number(scId));
+      if (direct) return remember(ytId, direct, Number(scId));
+    }
     const known = trackCache.get(ytId);
     if (known && known.id && Date.now() - known.at < TRACK_TTL) {
       const again = await streamFor(known.id);
       if (again) return remember(ytId, again, known.id);
     }
     const clean = title.replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\s+/g, " ").trim() || title;
-    // official uploads are usually DRM-encrypted, so the first few candidates are tried in turn
-    const ranked = scRank(await scSearch(`${artist} ${clean}`, 10), artist, clean, duration);
-    for (const c of ranked.slice(0, 3)) {
+    const seen = new Set<number>();
+    const ranked: ScTrack[] = [];
+    for (const q of [`${artist} ${clean}`, `${clean} ${artist}`]) {
+      for (const c of scRank(await scSearch(q, 12), artist, clean, duration)) {
+        if (!seen.has(c.id)) {
+          seen.add(c.id);
+          ranked.push(c);
+        }
+      }
+    }
+    for (const c of ranked.slice(0, 5)) {
       const found = await streamFor(c.id);
       if (found) return remember(ytId, found, c.id);
     }

@@ -89,8 +89,8 @@ const norm = (s: string) =>
     .trim();
 
 // a different take of the same song: never what the listener expects
-const ALT = /(remix|cover|karaoke|instrumental|slowed|sped|speed|reverb|nightcore|\blive\b|mashup|type beat|bootleg|\bmix\b|\bedit\b|snippet|leak|preview|teaser|8 d|8d|\bbass\b|\bx\b|\bflip\b|\bdub\b|remake|freestyle|intro|extended|rework|refix|re fart|\bvip\b|acappella|stem)/;
-const JUNK = /(lyrics|lyric video|flvto|free dl|free download|reaction|full album|audio only|\bhour\b)/;
+const ALT = /(remix|cover|karaoke|instrumental|slowed|sped|speed|reverb|nightcore|\blive\b|mashup|type beat|bootleg|\bmix\b|\bedit\b|snippet|leak|preview|teaser|8 d|8d|\bbass\b|\bx\b|\bflip\b|\bdub\b|remake|freestyle|intro|extended|rework|refix|re fart|\bvip\b|acappella|stem|jazz|piano|acoustic|orchestral|symphonic|parody|meme|lofi|lo fi|chopped|screwed|reversed)/;
+const JUNK = /(flvto|reaction|full album|\bhour\b)/;
 
 /** The bare "Artist - Song" of an upload title: no (feat. …), [brackets], track numbers or "official audio". */
 function core(s: string) {
@@ -125,7 +125,7 @@ export function scRank(tracks: ScTrack[], artist: string, title: string, duratio
     const official = ` ${userN} `.includes(` ${aTok} `);
     const songHit = exact || (ti.length >= 3 && ` ${titleN} `.includes(` ${ti} `));
     if (!songHit || (!official && !exact)) continue;
-    if (!official && duration > 0 && (t.duration < duration * 0.7 || t.duration > duration * 1.4)) continue;
+    if (!official && duration > 0 && (t.duration < duration * 0.6 || t.duration > duration * 1.5)) continue;
     let s = 4 + (official ? 5 : 3) + (exact ? 3 : 0);
     if (duration > 0) {
       const dd = Math.abs(t.duration - duration);

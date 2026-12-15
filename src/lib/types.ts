@@ -11,6 +11,8 @@ export type Track = {
   hasClip?: boolean;
   /** real tempo detected from the track's audio (Deezer preview analysis) — drives the beat-synced glow/notes */
   bpm?: number;
+  /** id of the original SoundCloud track (imports from SoundCloud) */
+  scId?: string;
 };
 
 export type Artist = {

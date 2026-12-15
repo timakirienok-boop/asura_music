@@ -116,6 +116,7 @@ export default function ProfilePanel() {
   const open = useStore((s) => s.profileOpen);
   const user = useStore((s) => s.user);
   const play = useStore((s) => s.play);
+  const bgNote = useStore((s) => s.bgNote);
 
   const [data, setData] = useState<Profile | null>(null);
   const [err, setErr] = useState("");
@@ -383,6 +384,12 @@ export default function ProfilePanel() {
               </div>
             )}
           </div>
+
+          {bgNote && (
+            <div className="border-b border-white/10 px-5 py-2 text-[11.5px] text-white/55">
+              <span className="font-semibold text-white/75">Фоновый режим:</span> {bgNote}
+            </div>
+          )}
 
           {/* ---------- tabs ---------- */}
           <div className="profile-tabs flex items-center gap-1 px-4 pt-2">

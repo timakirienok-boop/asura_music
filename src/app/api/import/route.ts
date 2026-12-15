@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { playlists, playlistTracks, tracks } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
@@ -44,8 +44,13 @@ export async function POST(req: NextRequest) {
                 .from(tracks)
                 .where(sql`lower(${tracks.title}) = lower(${m.title}) and lower(${tracks.artist}) like lower(${"%" + m.artist.split(",")[0].trim() + "%"})`)
                 .limit(1);
-              if (hit) found = toDTO(hit);
-              else {
+              if (hit) {
+                found = toDTO(hit);
+                if (!hit.scId && m.scId) {
+                  await db.update(tracks).set({ scId: m.scId }).where(eq(tracks.id, hit.id));
+                  found = { ...found, scId: m.scId };
+                }
+              } else {
                 const r = await resolveItem(m, src.platform);
                 if (r) {
                   const row = await upsertTrack(r);
