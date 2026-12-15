@@ -23,6 +23,8 @@ type State = {
   queue: Track[];
   index: number;
   current: Track | null;
+  /** true = no (working) clip for the current track: play the audio and show the cover instead of video */
+  coverOnly: boolean;
   playing: boolean;
   buffering: boolean;
   time: number;
@@ -58,6 +60,8 @@ type State = {
 
 let errorStreak = 0;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
+/** ytIds whose clip already failed once in this playback — we then try an audio (cover) version before skipping */
+const fallbackTried = new Set<string>();
 
 export const useStore = create<State>((set, get) => ({
   catalog: [],
@@ -70,6 +74,7 @@ export const useStore = create<State>((set, get) => ({
   queue: [],
   index: -1,
   current: null,
+  coverOnly: false,
   playing: false,
   buffering: false,
   time: 0,
@@ -98,8 +103,9 @@ export const useStore = create<State>((set, get) => ({
     const t = list[i];
     if (!t) return;
     errorStreak = 0;
+    fallbackTried.delete(t.ytId); // a fresh manual play may try the cover fallback again
     ytCtl.load(t.ytId);
-    set({ queue: list, index: i, current: t, playing: true, buffering: true, time: 0, duration: t.duration });
+    set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), playing: true, buffering: true, time: 0, duration: t.duration });
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: t.title,
@@ -228,14 +234,38 @@ export const useStore = create<State>((set, get) => ({
   },
 
   onPlayerError: () => {
-    errorStreak++;
-    const { queue } = get();
-    if (errorStreak > Math.min(queue.length, 4)) {
-      get().showToast("Не удалось воспроизвести — трек недоступен для встраивания");
-      set({ playing: false, buffering: false });
+    const skipAfterError = () => {
+      errorStreak++;
+      const { queue } = get();
+      if (errorStreak > Math.min(queue.length, 4)) {
+        get().showToast("Не удалось воспроизвести — трек недоступен, и аудиоверсии не нашлось");
+        set({ playing: false, buffering: false });
+        return;
+      }
+      get().showToast("Этот трек недоступен — переключаю на следующий");
+      setTimeout(() => get().next(false), 500);
+    };
+    const cur = get().current;
+    // Clip unavailable / not embeddable: don't die — find an audio version and keep
+    // playing the same track with its cover (once per manual play of this track).
+    if (cur && !fallbackTried.has(cur.ytId)) {
+      fallbackTried.add(cur.ytId);
+      get().showToast("Клип недоступен — включаю трек с обложкой");
+      (async () => {
+        try {
+          const qs = new URLSearchParams({ artist: cur.artist, title: cur.title, exclude: cur.ytId });
+          const r = await fetch(`/api/fallback?${qs}`);
+          const j = r.ok ? await r.json() : null;
+          if (j?.ytId && get().current?.ytId === cur.ytId) {
+            ytCtl.load(j.ytId);
+            set({ coverOnly: true, playing: true, buffering: true, ...(j.duration ? { duration: j.duration } : {}) });
+            return;
+          }
+        } catch {}
+        skipAfterError();
+      })();
       return;
     }
-    get().showToast("Этот клип недоступен — переключаю на следующий");
-    setTimeout(() => get().next(false), 500);
+    skipAfterError();
   },
 }));

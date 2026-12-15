@@ -14,35 +14,50 @@ function html(code: string, name: string) {
 
 export const mailConfigured = () => Boolean(process.env.SMTP_HOST || process.env.RESEND_API_KEY);
 
-/** Returns true when the email was really handed to a mail provider. */
+/** Returns true when the email was really handed to a mail provider.
+ *  Providers are tried in order SMTP -> Resend, so a broken SMTP config no longer
+ *  blocks delivery when a working Resend key is also present (and vice versa).
+ *  Delivery itself requires real credentials in the environment — see .env.example:
+ *  without SMTP_HOST / RESEND_API_KEY no code can leave the server. */
 export async function sendVerificationCode(email: string, name: string, code: string): Promise<boolean> {
   const from = process.env.MAIL_FROM || process.env.SMTP_USER || "AURA <onboarding@resend.dev>";
   const subject = `${code} — код подтверждения AURA`;
   const body = html(code, name);
-  try {
-    if (process.env.SMTP_HOST) {
+  const text = `Ваш код AURA: ${code} (действует 10 минут)`;
+
+  if (process.env.SMTP_HOST) {
+    try {
       const port = Number(process.env.SMTP_PORT || 465);
       const transport = nodemailer.createTransport({
         host: process.env.SMTP_HOST,
         port,
         secure: port === 465,
         auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 15_000,
       });
-      await transport.sendMail({ from, to: email, subject, html: body, text: `Ваш код AURA: ${code}` });
+      await transport.sendMail({ from, to: email, subject, html: body, text });
       return true;
+    } catch (e) {
+      console.error("[mail] SMTP send failed, falling back to next provider", e);
     }
-    if (process.env.RESEND_API_KEY) {
+  }
+  if (process.env.RESEND_API_KEY) {
+    try {
       const r = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [email], subject, html: body }),
+        body: JSON.stringify({ from, to: [email], subject, html: body, text }),
+        signal: AbortSignal.timeout(15_000),
       });
-      return r.ok;
+      if (r.ok) return true;
+      console.error("[mail] Resend rejected the email", r.status, await r.text().catch(() => ""));
+    } catch (e) {
+      console.error("[mail] Resend send failed", e);
     }
-  } catch (e) {
-    console.error("[mail] send failed", e);
     return false;
   }
-  console.log(`[mail] SMTP/RESEND не настроены. Код для ${email}: ${code}`);
+  if (!process.env.SMTP_HOST) console.log(`[mail] SMTP/RESEND не настроены. Код для ${email}: ${code}`);
   return false;
 }

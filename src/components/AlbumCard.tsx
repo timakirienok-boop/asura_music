@@ -7,6 +7,7 @@ import { NoteI } from "./icons";
 
 export default function AlbumCard() {
   const current = useStore((s) => s.current);
+  const coverOnly = useStore((s) => s.coverOnly);
   const playing = useStore((s) => s.playing);
   const wrap = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -62,7 +63,7 @@ export default function AlbumCard() {
           className="glass relative w-[min(190px,44vw)] rounded-[22px] p-2.5 sm:w-[210px]"
           style={{
             transformStyle: "preserve-3d",
-            boxShadow: "0 30px 70px -20px hsl(var(--h) 100% 50% / .55), 0 0 0 1px hsl(var(--h) 100% 70% / .35), inset 0 1px 0 rgba(255,255,255,.3)",
+            boxShadow: "0 30px 70px -20px hsl(var(--h) 100% 50% / .55), 0 0 calc(18px + var(--beat) * 34px) hsl(var(--h) 100% 55% / calc(.2 + var(--beat) * .4)), 0 0 0 calc(1px + var(--beat) * 1.5px) hsl(var(--h) 100% 70% / calc(.35 + var(--beat) * .45)), inset 0 1px 0 rgba(255,255,255,.3)",
             background: "linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.05))",
           }}
         >
@@ -76,6 +77,7 @@ export default function AlbumCard() {
           <div className="px-1 pb-1 pt-2.5">
             <div className="truncate text-[13px] font-semibold leading-tight">{current ? current.title : "Ничего не играет"}</div>
             <div className="mt-0.5 truncate text-[11px] text-white/65">{current ? `${current.album ? current.album + " · " : ""}${current.artist}` : "Выберите трек в поиске"}</div>
+            {current && coverOnly && <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">Клипа нет — играет с обложкой</div>}
           </div>
         </div>
       </div>

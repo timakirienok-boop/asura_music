@@ -79,7 +79,7 @@ export default function PlayerBar() {
 
   return (
     <div data-intro id="bar" className="fixed bottom-4 left-1/2 z-30 w-[min(1000px,95vw)] -translate-x-1/2 sm:bottom-6">
-      <div className="glass-strong flex items-center gap-1.5 rounded-[28px] px-2.5 py-2.5 sm:gap-2 sm:px-3" style={{ boxShadow: "0 30px 80px -20px hsl(var(--h) 100% 50% / .5), inset 0 1px 0 rgba(255,255,255,.2)" }}>
+      <div className="glass-strong flex items-center gap-1.5 rounded-[28px] px-2.5 py-2.5 sm:gap-2 sm:px-3" style={{ boxShadow: "0 30px 80px -20px hsl(var(--h) 100% 50% / .5), 0 0 calc(14px + var(--beat) * 30px) hsl(var(--h) 100% 55% / calc(.18 + var(--beat) * .38)), inset 0 0 0 calc(1px + var(--beat) * 1px) hsl(var(--h) 100% 65% / calc(.12 + var(--beat) * .35)), inset 0 1px 0 rgba(255,255,255,.2)" }}>
         <button aria-label="Источник" className="hit shrink-0 rounded-2xl p-1.5" onClick={() => useStore.setState((st) => ({ sourceMenu: !st.sourceMenu, panel: st.sourceMenu ? st.panel : st.panel === "import" ? null : st.panel }))}>
           <BrandIcon id="youtube" size={30} />
         </button>

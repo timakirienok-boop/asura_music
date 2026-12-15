@@ -12,6 +12,7 @@ export default function Stage() {
   const ambient = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
   const current = useStore((s) => s.current);
+  const coverOnly = useStore((s) => s.coverOnly);
   const playing = useStore((s) => s.playing);
   const buffering = useStore((s) => s.buffering);
   const [ytReady, setYtReady] = useState(false);
@@ -73,14 +74,53 @@ export default function Stage() {
     };
   }, [current]);
 
-  // video layer fades in when real playback begins
+  // video layer fades in when real playback begins (never in cover mode — audio + artwork instead)
   useEffect(() => {
     const el = videoLayer.current;
     if (!el) return;
-    const show = !!current && playing && !buffering;
+    const show = !!current && playing && !buffering && !coverOnly;
     gsap.to(el, { opacity: show ? 1 : current ? 0.0 : 0, duration: show ? 1.6 : 0.5, ease: "power2.out" });
-    if (current && !show && !playing && !buffering) gsap.to(el, { opacity: 0.55, duration: 0.6 });
-  }, [current, playing, buffering]);
+    if (current && !show && !playing && !buffering && !coverOnly) gsap.to(el, { opacity: 0.55, duration: 0.6 });
+  }, [current, playing, buffering, coverOnly]);
+
+  // a clip that never starts (deleted / embed-blocked without an error event) counts as unavailable too
+  useEffect(() => {
+    if (!current || !buffering) return;
+    const ytId = current.ytId;
+    const id = setTimeout(() => {
+      const st = useStore.getState();
+      if (st.current?.ytId === ytId && st.buffering && st.playing) st.onPlayerError();
+    }, 12000);
+    return () => clearTimeout(id);
+  }, [current, buffering]);
+
+  // beat pulse: the edge glow "knocks" to a steady tempo derived from the track
+  // (YouTube audio is cross-origin, so no real analyser — tempo is stable per track instead)
+  useEffect(() => {
+    const root = document.documentElement;
+    const el = glowRef.current;
+    if (!playing || !current) {
+      gsap.to(root, { "--beat": 0, duration: 0.4, overwrite: "auto" } as gsap.TweenVars);
+      if (el) gsap.to(el, { opacity: 0.55, duration: 0.4 });
+      return;
+    }
+    let h = 2166136261;
+    for (let i = 0; i < current.ytId.length; i++) {
+      h ^= current.ytId.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const bpm = 118 + ((h >>> 0) % 36); // 118–153 BPM, typical for this catalogue
+    const beat = 60 / bpm;
+    const tl = gsap.timeline({ repeat: -1 });
+    tl.set(root, { "--beat": 1 } as gsap.TweenVars)
+      .fromTo(el, { opacity: 1 }, { opacity: 0.5, duration: beat * 0.92, ease: "power2.out" }, 0)
+      .to(root, { "--beat": 0, duration: beat * 0.92, ease: "power2.out" }, 0)
+      .to({}, { duration: beat * 0.08 }); // hold at zero so one loop == exactly one beat
+    return () => {
+      tl.kill();
+      gsap.set(root, { "--beat": 0 } as gsap.TweenVars);
+    };
+  }, [playing, current]);
 
   // ambient blobs + glow breathing
   useEffect(() => {
@@ -96,7 +136,6 @@ export default function Stage() {
           ease: "sine.inOut",
         });
       });
-      gsap.to(glowRef.current, { opacity: 0.65, duration: 1.8, repeat: -1, yoyo: true, ease: "sine.inOut" });
     }, ambient);
     return () => ctx.revert();
   }, []);

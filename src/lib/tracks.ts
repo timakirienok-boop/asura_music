@@ -15,6 +15,7 @@ export type TrackDTO = {
   cover: string;
   duration: number;
   source: string;
+  hasClip?: boolean;
 };
 
 export type ArtistDTO = { id: number; name: string; slug: string; genre: string; image: string; aliases: string };
@@ -29,6 +30,7 @@ export function toDTO(r: typeof tracks.$inferSelect): TrackDTO {
     cover: r.cover,
     duration: r.duration,
     source: r.source,
+    hasClip: r.hasClip,
   };
 }
 
@@ -36,7 +38,7 @@ let seeding: Promise<void> | null = null;
 
 type Catalog = {
   artists: { name: string; slug: string; genre: string; image: string; aliases: string[] }[];
-  tracks: { ytId: string; title: string; artist: string; album: string; cover: string; duration: number }[];
+  tracks: { ytId: string; title: string; artist: string; album: string; cover: string; duration: number; hasClip?: boolean }[];
 };
 
 export function ensureSeed() {
@@ -57,7 +59,7 @@ export function ensureSeed() {
       for (let i = 0; i < cat.tracks.length; i += 100) {
         await db
           .insert(tracks)
-          .values(cat.tracks.slice(i, i + 100).map((t) => ({ ...t, source: "catalog" })))
+          .values(cat.tracks.slice(i, i + 100).map((t) => ({ ...t, hasClip: t.hasClip ?? true, source: "catalog" })))
           .onConflictDoNothing();
       }
     })().catch((e) => {
@@ -79,6 +81,7 @@ export async function upsertTrack(t: Omit<TrackDTO, "id">) {
       album: t.album ?? "",
       cover: t.cover ?? "",
       duration: Math.max(0, Math.round(t.duration || 0)),
+      hasClip: t.hasClip ?? true,
       source: t.source || "web",
     })
     .onConflictDoNothing()

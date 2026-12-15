@@ -7,6 +7,8 @@ export type Track = {
   cover: string;
   duration: number;
   source: string;
+  /** false = no music video for this track (audio/Topic version) — player runs in cover mode */
+  hasClip?: boolean;
 };
 
 export type Artist = {

@@ -7,7 +7,7 @@ import { HScroll, Presence } from "./ui";
 import { CloseI, SearchI } from "./icons";
 
 type Res = { tracks: Track[]; artists: Artist[]; web: Track[] };
-const CHIPS = ["Yeat", "Juice WRLD", "Esdeekid", "Lucki", "Playboi Carti", "Kodak Black", "Скриптонит", "Travis Scott"];
+const CHIPS = ["Yeat", "Juice WRLD", "Esdeekid", "Lucki", "Playboi Carti", "Kodak Black", "Скриптонит", "Travis Scott", "Егор Крид", "OBLADAET", "YASMI", "IVOXYGEN"];
 
 export default function SearchPanel() {
   const open = useStore((s) => s.panel === "search");
