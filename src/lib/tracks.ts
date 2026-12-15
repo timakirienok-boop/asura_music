@@ -1,0 +1,89 @@
+import fs from "node:fs";
+import path from "node:path";
+import { eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { artists, tracks } from "@/db/schema";
+
+export type TrackDTO = {
+  id?: number;
+  ytId: string;
+  title: string;
+  artist: string;
+  album: string;
+  cover: string;
+  duration: number;
+  source: string;
+};
+
+export type ArtistDTO = { id: number; name: string; slug: string; genre: string; image: string; aliases: string };
+
+export function toDTO(r: typeof tracks.$inferSelect): TrackDTO {
+  return {
+    id: r.id,
+    ytId: r.ytId,
+    title: r.title,
+    artist: r.artist,
+    album: r.album,
+    cover: r.cover,
+    duration: r.duration,
+    source: r.source,
+  };
+}
+
+let seeding: Promise<void> | null = null;
+
+type Catalog = {
+  artists: { name: string; slug: string; genre: string; image: string; aliases: string[] }[];
+  tracks: { ytId: string; title: string; artist: string; album: string; cover: string; duration: number }[];
+};
+
+export function ensureSeed() {
+  if (!seeding) {
+    seeding = (async () => {
+      const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(tracks).where(eq(tracks.source, "catalog"));
+      const file = path.join(process.cwd(), "src/data/catalog.json");
+      if (!fs.existsSync(file)) return;
+      const cat = JSON.parse(fs.readFileSync(file, "utf8")) as Catalog;
+      if (n >= cat.tracks.length) return;
+      for (let i = 0; i < cat.artists.length; i += 50) {
+        await db
+          .insert(artists)
+          .values(cat.artists.slice(i, i + 50).map((a) => ({ ...a, aliases: a.aliases.join(",") })))
+          .onConflictDoUpdate({
+            target: artists.slug,
+            set: { image: sql`excluded.image`, genre: sql`excluded.genre`, aliases: sql`excluded.aliases` },
+          });
+      }
+      for (let i = 0; i < cat.tracks.length; i += 100) {
+        await db
+          .insert(tracks)
+          .values(cat.tracks.slice(i, i + 100).map((t) => ({ ...t, source: "catalog" })))
+          .onConflictDoNothing();
+      }
+    })().catch((e) => {
+      seeding = null;
+      console.error("[seed] failed", e);
+    });
+  }
+  return seeding;
+}
+
+/** Insert (or find) a track by YouTube id. */
+export async function upsertTrack(t: Omit<TrackDTO, "id">) {
+  const inserted = await db
+    .insert(tracks)
+    .values({
+      ytId: t.ytId,
+      title: t.title.slice(0, 300),
+      artist: t.artist.slice(0, 200),
+      album: t.album ?? "",
+      cover: t.cover ?? "",
+      duration: Math.max(0, Math.round(t.duration || 0)),
+      source: t.source || "web",
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (inserted[0]) return inserted[0];
+  const [row] = await db.select().from(tracks).where(eq(tracks.ytId, t.ytId)).limit(1);
+  return row;
+}

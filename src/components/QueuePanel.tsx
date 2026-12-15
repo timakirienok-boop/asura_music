@@ -1,0 +1,144 @@
+"use client";
+import { useEffect, useMemo, useRef } from "react";
+import gsap from "gsap";
+import { useStore } from "@/lib/store";
+import { Cover, Equalizer } from "./ui";
+
+/** Scrollable "wheel" ribbon: mouse-wheel / drag / touch to spin, current track glides to the centre on change. */
+export default function QueuePanel() {
+  const queue = useStore((s) => s.queue);
+  const index = useStore((s) => s.index);
+  const current = useStore((s) => s.current);
+  const playing = useStore((s) => s.playing);
+  const catalog = useStore((s) => s.catalog);
+  const play = useStore((s) => s.play);
+  const scroller = useRef<HTMLDivElement>(null);
+  const drag = useRef({ on: false, y: 0, top: 0, moved: false });
+
+  const suggestions = useMemo(() => {
+    const copy = [...catalog];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, 40);
+  }, [catalog]);
+
+  const list = queue.length ? queue : suggestions;
+
+  // 3D curved-wheel transform for every row, recalculated on scroll and on animation frames while moving
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const apply = () => {
+      const box = el.getBoundingClientRect();
+      const mid = box.top + box.height / 2;
+      const half = box.height / 2 || 1;
+      for (const row of Array.from(el.children) as HTMLElement[]) {
+        const r = row.getBoundingClientRect();
+        const d = Math.max(-1.4, Math.min(1.4, (r.top + r.height / 2 - mid) / half)); // -1 … 1 from centre
+        const a = Math.abs(d);
+        row.style.transform = `perspective(700px) translateX(${(a * a * 46).toFixed(1)}px) rotateY(${(-d * 0 + a * 38).toFixed(1)}deg) scale(${(1 - a * 0.18).toFixed(3)})`;
+        row.style.opacity = String(Math.max(0.12, 1 - a * 0.85).toFixed(2));
+      }
+    };
+    apply();
+    el.addEventListener("scroll", apply, { passive: true });
+    gsap.ticker.add(apply);
+    return () => {
+      el.removeEventListener("scroll", apply);
+      gsap.ticker.remove(apply);
+    };
+  }, [list]);
+
+  // current track glides to the centre whenever it changes (the ribbon "turns" with the music)
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !queue.length || index < 0) return;
+    const row = el.children[index] as HTMLElement | undefined;
+    if (!row) return;
+    const target = row.offsetTop - el.clientHeight / 2 + row.offsetHeight / 2;
+    gsap.to(el, { scrollTop: Math.max(0, target), duration: 0.9, ease: "power3.inOut", overwrite: true });
+  }, [current?.ytId, index, queue]);
+
+  // wheel → smooth inertial scroll
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      gsap.to(el, { scrollTop: el.scrollTop + e.deltaY * 1.2, duration: 0.5, ease: "power2.out", overwrite: true });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const onDown = (e: React.PointerEvent) => {
+    drag.current = { on: true, y: e.clientY, top: scroller.current!.scrollTop, moved: false };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d.on) return;
+    const dy = e.clientY - d.y;
+    if (Math.abs(dy) > 4) d.moved = true;
+    if (d.moved) scroller.current!.scrollTop = d.top - dy;
+  };
+  const onUp = () => {
+    drag.current.on = false;
+  };
+
+  return (
+    <aside
+      data-intro
+      id="queue"
+      className="hide-md fixed left-5 top-1/2 z-10 w-[270px] -translate-y-[46%] select-none"
+      style={{ maskImage: "linear-gradient(to bottom,transparent,#000 22%,#000 78%,transparent)", WebkitMaskImage: "linear-gradient(to bottom,transparent,#000 22%,#000 78%,transparent)" }}
+    >
+      <div className="mb-1 px-3">
+        <div className="text-[14px] font-semibold tracking-tight">{queue.length ? "Продолжить" : "Для вас"}</div>
+        <div className="text-[11px] text-white/55">{queue.length ? "Крутите колесом мыши" : "Нажмите, чтобы включить"}</div>
+      </div>
+      <div
+        ref={scroller}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerLeave={onUp}
+        className="flex max-h-[62vh] cursor-grab flex-col gap-1 overflow-y-scroll py-[28vh] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ touchAction: "pan-y" }}
+      >
+        {list.map((t, i) => {
+          const active = queue.length > 0 && i === index && current?.ytId === t.ytId;
+          return (
+            <button
+              key={t.ytId + i}
+              onClick={() => {
+                if (drag.current.moved) return;
+                play(list, i);
+              }}
+              style={{
+                transformOrigin: "left center",
+                willChange: "transform, opacity",
+                ...(active ? { background: "linear-gradient(90deg,hsl(var(--h) 90% 60% / .55),hsl(var(--h2) 90% 60% / .2))", borderColor: "hsl(var(--h) 100% 75% / .5)" } : {}),
+              }}
+              className={`hit group flex shrink-0 items-center gap-3 rounded-2xl px-2.5 py-2 text-left ${active ? "glass" : ""}`}
+            >
+              <div className="relative h-10 w-10 shrink-0">
+                <Cover src={t.cover} seed={t.title} className="h-10 w-10" rounded="rounded-lg" />
+                {active && (
+                  <div className="absolute inset-0 grid place-items-center rounded-lg bg-black/45">
+                    <Equalizer active={playing} h={14} />
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-[13px] font-medium leading-tight">{t.title}</div>
+                <div className="truncate text-[11px] text-white/60">{t.artist}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </aside>
+  );
+}
