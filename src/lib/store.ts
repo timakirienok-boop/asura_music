@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { ytCtl } from "./ytplayer";
-import { bgSeek, keepAlive } from "./keepalive";
+import { bgBless, bgSeek, keepAlive } from "./keepalive";
 import type { Artist, Playlist, Track, User } from "./types";
 
 export type Repeat = "off" | "all" | "one";
@@ -120,6 +120,7 @@ export const useStore = create<State>((set, get) => ({
     fallbackTried.delete(t.ytId); // a fresh manual play may try the cover fallback again
     ytCtl.load(t.ytId);
     keepAlive(true); // inside the click: keeps the audio session alive in the background
+    bgBless(); // …and lets the background-music element play later without a tap (iOS)
     set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), playing: true, buffering: true, time: 0, duration: t.duration });
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -174,6 +175,7 @@ export const useStore = create<State>((set, get) => ({
       else if (queue.length) get().play(queue, 0);
       return;
     }
+    bgBless();
     if (playing) {
       ytCtl.pause();
       keepAlive(false);

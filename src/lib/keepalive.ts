@@ -1,6 +1,7 @@
 "use client";
 
-const ID = "aura-keepalive";
+const ANCHOR_ID = "aura-keepalive"; // silent loop: keeps the page's audio session alive
+const MUSIC_ID = "aura-bgmusic"; // the stream that carries the music while the page is hidden
 
 /** 2 s of an inaudible 440 Hz tone (about -69 dBFS) as a WAV blob URL. */
 function quietToneUrl(): string {
@@ -28,91 +29,138 @@ function quietToneUrl(): string {
 
 let silent: string | null = null;
 const silentUrl = () => (silent ??= quietToneUrl());
-const el = () => document.getElementById(ID) as HTMLAudioElement | null;
+const anchor = () => document.getElementById(ANCHOR_ID) as HTMLAudioElement | null;
+const music = () => document.getElementById(MUSIC_ID) as HTMLAudioElement | null;
 
 let endedCb: (() => void) | null = null;
 let errorCb: (() => void) | null = null;
+let blessed = false;
 
 /**
- * Hidden <audio> that plays while music plays. On screen it holds a near-silent loop: the page
- * keeps its own audio session, so the browser does not suspend the tab in the background and the
- * OS shows our Media Session controls. While the page is hidden it carries the real music
- * (a stream from /api/audio) instead — see lib/bgaudio.tsx.
+ * iOS: a page's audio session is "ambient" by default — the ringer switch mutes it and the page
+ * is suspended the moment it goes to the background. "playback" keeps the audio (and the page)
+ * alive behind the lock screen.
+ */
+export function requestBackgroundAudio() {
+  try {
+    const n = navigator as Navigator & { audioSession?: { type: string } };
+    if (n.audioSession && n.audioSession.type !== "playback") n.audioSession.type = "playback";
+  } catch {}
+}
+
+/**
+ * Two hidden <audio> elements. The anchor plays a near-silent loop while music plays, so the
+ * page keeps its own audio session and the OS shows our Media Session controls. The second
+ * element is preloaded with the stream that takes over when the page is hidden (see lib/bgaudio.tsx).
  */
 export function mountKeepAlive(): () => void {
-  if (el()) return () => {};
-  const a = document.createElement("audio");
-  a.id = ID;
+  if (anchor()) return () => {};
+  const mk = (id: string) => {
+    const a = document.createElement("audio");
+    a.id = id;
+    a.preload = "auto";
+    a.setAttribute("playsinline", "");
+    a.style.display = "none";
+    a.src = silentUrl();
+    document.body.appendChild(a);
+    return a;
+  };
+  const a = mk(ANCHOR_ID);
   a.loop = true;
-  a.preload = "auto";
-  a.setAttribute("playsinline", "");
-  a.style.display = "none";
-  a.src = silentUrl();
-  a.addEventListener("ended", () => endedCb?.());
-  a.addEventListener("error", () => errorCb?.());
-  document.body.appendChild(a);
+  const m = mk(MUSIC_ID);
+  m.addEventListener("ended", () => endedCb?.());
+  m.addEventListener("error", () => errorCb?.());
   return () => {
     a.pause();
+    m.pause();
     a.remove();
+    m.remove();
   };
 }
 
-/** Must also be called from a user gesture (play / pause click) — browsers block audio outside one. */
+/** Anchor on / off. Must also be called from a user gesture — browsers block audio outside one. */
 export function keepAlive(on: boolean) {
-  const a = el();
+  const a = anchor();
   if (!a) return;
   if (on) {
+    requestBackgroundAudio();
     if (a.paused) a.play().catch(() => {});
   } else if (!a.paused) a.pause();
 }
 
-/** Switches the element to a music stream and plays it from `pos` seconds. */
+export function anchorPause() {
+  const a = anchor();
+  if (a && !a.paused) a.pause();
+}
+
+/**
+ * Call from a tap (play / pause click). iOS only lets an element play later without a tap if the
+ * user started it once, so the music element is started — with the silent loop — and stopped
+ * again inside the same gesture.
+ */
+export function bgBless() {
+  requestBackgroundAudio();
+  const m = music();
+  if (!m || blessed) return;
+  blessed = true;
+  m.src = silentUrl();
+  try {
+    const p = m.play();
+    m.pause();
+    if (p) p.catch(() => {});
+  } catch {}
+}
+
+/** Loads the stream ahead of time, so switching to it in the background is instant. */
+export function bgPreload(url: string) {
+  const m = music();
+  if (m && m.src !== url) m.src = url;
+}
+
+/** Plays the stream from `pos` seconds on the music element. */
 export function bgPlay(url: string, pos: number): Promise<boolean> {
-  const a = el();
-  if (!a) return Promise.resolve(false);
-  a.loop = false;
+  const m = music();
+  if (!m) return Promise.resolve(false);
   const seek = () => {
     try {
-      if (pos > 0 && a.duration > 1) a.currentTime = Math.min(pos, a.duration - 1);
+      if (pos > 0 && m.duration > 1) m.currentTime = Math.min(pos, m.duration - 1);
     } catch {}
   };
-  if (a.src !== url) {
-    a.src = url; // a new source starts from 0 on its own
+  if (m.src !== url) {
+    m.src = url; // a new source starts from 0 on its own
     if (pos > 0) {
-      if (a.readyState >= 1) seek();
-      else a.addEventListener("loadedmetadata", seek, { once: true });
+      if (m.readyState >= 1) seek();
+      else m.addEventListener("loadedmetadata", seek, { once: true });
     }
   } else {
     try {
-      a.currentTime = pos; // same source (repeat / restart): always jump, even back to 0
+      m.currentTime = pos; // same source (repeat / restart): always jump, even back to 0
     } catch {}
   }
-  return a.play().then(() => true).catch(() => false);
+  return m.play().then(() => true).catch(() => false);
 }
 
-/** Stops the stream, restores the silent loop and returns the position it stopped at. */
+/** Stops the stream and returns the position it stopped at. */
 export function bgPause(): number {
-  const a = el();
-  if (!a) return 0;
-  const pos = a.currentTime || 0;
-  a.pause();
-  a.src = silentUrl();
-  a.loop = true;
+  const m = music();
+  if (!m) return 0;
+  const pos = m.currentTime || 0;
+  m.pause();
   return pos;
 }
 
-export const bgTime = () => el()?.currentTime ?? 0;
-export const bgPaused = () => el()?.paused ?? true;
-export const bgEnded = () => el()?.ended ?? false;
+export const bgTime = () => music()?.currentTime ?? 0;
+export const bgPaused = () => music()?.paused ?? true;
+export const bgEnded = () => music()?.ended ?? false;
 export const bgDuration = () => {
-  const d = el()?.duration;
+  const d = music()?.duration;
   return d && isFinite(d) ? d : 0;
 };
 export function bgSeek(t: number) {
-  const a = el();
-  if (!a) return;
+  const m = music();
+  if (!m) return;
   try {
-    a.currentTime = t;
+    m.currentTime = t;
   } catch {}
 }
 export const onBgEnded = (cb: () => void) => {

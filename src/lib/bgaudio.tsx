@@ -2,23 +2,42 @@
 import { useEffect } from "react";
 import { useStore } from "./store";
 import { ytCtl } from "./ytplayer";
-import { bgDuration, bgEnded, bgPause, bgPaused, bgPlay, bgTime, keepAlive, mountKeepAlive, onBgEnded, onBgError } from "./keepalive";
+import {
+  anchorPause,
+  bgDuration,
+  bgEnded,
+  bgPause,
+  bgPaused,
+  bgPlay,
+  bgPreload,
+  bgTime,
+  keepAlive,
+  mountKeepAlive,
+  onBgEnded,
+  onBgError,
+  requestBackgroundAudio,
+} from "./keepalive";
 
 type T = { ytId: string; artist: string; title: string; duration: number };
+type Fail = "no-stream" | "blocked" | null;
 
 const canPlayHls = () => !!document.createElement("audio").canPlayType("application/vnd.apple.mpegurl");
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const hasAudioSession = () => "audioSession" in (navigator as object);
 
 /**
  * Hybrid player: on screen the YouTube clip plays as usual; when the page is hidden (app
  * minimised / screen locked) phones stop that video, so the sound is handed over to a plain
- * <audio> stream (found by /api/audio) and keeps playing in the background. Coming back, the
- * clip resumes from the same position. If no stream is found, nothing changes.
+ * <audio> stream (found by /api/audio, preloaded while the clip plays) and keeps playing in the
+ * background. Coming back, the clip resumes from the same position. If no stream is found,
+ * nothing changes.
  */
 export default function BackgroundAudio() {
   useEffect(() => {
     const unmount = mountKeepAlive();
+    requestBackgroundAudio();
     const st = () => useStore.getState();
-    let bg = false; // the <audio> element is carrying the music
+    let bg = false; // the stream is carrying the music
     let bgYt = "";
     let starting = false;
     let url: { ytId: string; url: string; at: number } | null = null;
@@ -27,7 +46,7 @@ export default function BackgroundAudio() {
     let lastAt = 0;
     let errYt = "";
     let errCount = 0;
-    let noStream: string | null = null; // track the listener had to leave without background audio
+    let fail: Fail = null; // why the hand-over did not happen (reported when the listener is back)
     let tickN = 0;
     let syncTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -40,6 +59,7 @@ export default function BackgroundAudio() {
         let u = typeof j?.url === "string" ? j.url : "";
         if (u && j?.format === "hls" && !canPlayHls()) u = "";
         url = { ytId: t.ytId, url: u, at: Date.now() };
+        if (u && !document.hidden) bgPreload(u); // ready before the app is minimised
         return u || null;
       } catch {
         return null;
@@ -53,14 +73,20 @@ export default function BackgroundAudio() {
         if (!bg) ytCtl.pause(); // one sound source at a time
         const u = await resolve(t);
         const s = st();
-        if (!u || !document.hidden || !s.playing || s.current?.ytId !== t.ytId) {
-          if (!u) noStream = t.ytId;
+        if (!document.hidden || !s.playing || s.current?.ytId !== t.ytId) return;
+        if (!u) {
+          fail = "no-stream";
           return;
         }
-        if (!(await bgPlay(u, pos))) return;
+        if (!(await bgPlay(u, pos))) {
+          fail = "blocked";
+          return;
+        }
+        anchorPause(); // the stream is playing now, the silent anchor is no longer needed
         bg = true;
         bgYt = t.ytId;
         errCount = 0;
+        fail = null;
         useStore.setState({ bg: true, buffering: false });
       } finally {
         starting = false;
@@ -74,10 +100,10 @@ export default function BackgroundAudio() {
       useStore.setState({ bg: false });
       const s = st();
       if (resume && s.current && s.playing) {
+        keepAlive(true);
         const d = ytCtl.duration();
         ytCtl.seek(d > 5 ? Math.max(0, Math.min(pos, d - 1)) : pos);
         ytCtl.play();
-        keepAlive(true);
         useStore.setState({ buffering: true });
         watch();
       }
@@ -137,10 +163,10 @@ export default function BackgroundAudio() {
             if (!s.playing) useStore.setState({ playing: true, buffering: true });
             watch();
           }
-          if (noStream) {
-            if (noStream === s.current?.ytId) s.showToast("У этого трека нет фоновой версии — музыка играет, пока приложение открыто");
-            noStream = null;
-          }
+          if (fail === "no-stream") s.showToast("У этого трека нет фоновой версии — музыка играет, пока приложение открыто");
+          else if (fail === "blocked") s.showToast("Не удалось запустить звук в фоне — попробуйте свернуть приложение ещё раз");
+          else if (wasPlaying && isIOS() && !hasAudioSession()) s.showToast("Для фона на iPhone нужна iOS 16.4 или новее");
+          fail = null;
           wasPlaying = false;
         }
       }, wait ?? (hidden ? 600 : 0));
@@ -161,12 +187,13 @@ export default function BackgroundAudio() {
       if (s.bg !== prev.bg || s.playing !== prev.playing || changed) sync(changed ? 120 : undefined);
     });
 
-    // progress while the audio carries the music (lock screen, Media Session)
+    // progress while the stream carries the music (lock screen, Media Session)
     const tick = setInterval(() => {
       if (!bg || starting || st().current?.ytId !== bgYt) return; // not while a new track waits for its stream
       if (bgPaused() && !bgEnded()) {
         // the system interrupted the sound (call, Siri, another app took the audio) → show it as paused
         stopBg(false);
+        keepAlive(false);
         useStore.setState({ playing: false });
         return;
       }
@@ -190,7 +217,7 @@ export default function BackgroundAudio() {
       }
     }, 250);
 
-    // stream links expire — keep a fresh one for the current track
+    // stream links expire — keep a fresh one loaded for the current track
     const refresh = setInterval(() => {
       const s = st();
       if (s.playing && s.current && !document.hidden) resolve(s.current, true);
