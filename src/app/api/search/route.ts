@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { and, ilike, or, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, ensureSchema } from "@/db";
 import { artists, tracks } from "@/db/schema";
 import { ensureSeed, toDTO, type TrackDTO } from "@/lib/tracks";
 import { norm, ytToTrack } from "@/lib/importers";
@@ -13,6 +13,7 @@ const BAD = /(reaction|type beat|slowed|sped up|nightcore|karaoke|instrumental|8
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 100);
   if (q.length < 2) return Response.json({ tracks: [], artists: [], web: [] });
+  await ensureSchema();
   await ensureSeed();
 
   const words = q.split(/\s+/).filter(Boolean).slice(0, 5);

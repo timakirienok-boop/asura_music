@@ -43,7 +43,9 @@ export default function App() {
     (async () => {
       const dataP = (async () => {
         try {
-          const j = await (await fetch("/api/bootstrap")).json();
+          const res = await fetch("/api/bootstrap");
+          if (!res.ok) throw new Error(`bootstrap ${res.status}`);
+          const j = await res.json();
           useStore.getState().setBoot(j);
           parts.data = 1;
           upd();
@@ -62,8 +64,10 @@ export default function App() {
               }),
             ),
           );
-        } catch {
-          /* app still opens */
+        } catch (e) {
+          // app still opens, but the person should see why the catalog is empty instead of a silent blank screen
+          console.error("[bootstrap] failed", e);
+          setTimeout(() => useStore.getState().showToast("Не удалось загрузить каталог — проверьте подключение к базе данных"), 1200);
         }
         parts.data = 1;
         parts.imgs = 1;
