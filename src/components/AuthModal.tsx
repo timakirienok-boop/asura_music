@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store";
 import { Presence } from "./ui";
 import { CloseI, MailI } from "./icons";
 
-type Mode = "login" | "register";
+type Mode = "login" | "register" | "forgot";
 
 export default function AuthModal() {
   const open = useStore((s) => s.authOpen);
@@ -18,6 +18,7 @@ export default function AuthModal() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [devCode, setDevCode] = useState<string | null>(null);
+  const [resetFlow, setResetFlow] = useState(false);
   const [delivered, setDelivered] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const body = useRef<HTMLDivElement>(null);
@@ -47,6 +48,7 @@ export default function AuthModal() {
   };
 
   const afterVerifyNeeded = (j: { devCode?: string; delivered?: boolean }) => {
+    setResetFlow(mode === "forgot");
     setDevCode(j.devCode ?? null);
     setDelivered(!!j.delivered);
     setDigits(["", "", "", "", "", ""]);
@@ -84,7 +86,7 @@ export default function AuthModal() {
     setErr("");
     setBusy(true);
     try {
-      const j = await call("verify", { email, code });
+      const j = resetFlow ? await call("reset", { email, code, password }) : await call("verify", { email, code });
       await finish(j.user);
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : "Ошибка");
@@ -116,7 +118,7 @@ export default function AuthModal() {
   const resend = async () => {
     setErr("");
     try {
-      const j = await call("resend", { email });
+      const j = await call(resetFlow ? "forgot" : "resend", { email });
       setDevCode(j.devCode ?? null);
       setDelivered(!!j.delivered);
       setCooldown(30);
@@ -129,7 +131,7 @@ export default function AuthModal() {
   return (
     <>
       {open && <div className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-sm" onClick={close} />}
-      <Presence open={open} origin="center" className="fixed left-1/2 top-1/2 z-[61] w-[min(430px,94vw)] -translate-x-1/2 -translate-y-1/2">
+      <Presence open={open} origin="center" className="auth-modal fixed left-1/2 top-1/2 z-[61] w-[min(430px,94vw)] -translate-x-1/2 -translate-y-1/2">
         <div className="glass-strong relative overflow-hidden rounded-[32px] p-7" style={{ boxShadow: "0 40px 100px -20px hsl(var(--h) 100% 50% / .45), inset 0 1px 0 rgba(255,255,255,.25)" }}>
           <button className="icon-btn absolute right-4 top-4" onClick={close} aria-label="Закрыть">
             <CloseI size={18} />
@@ -138,11 +140,11 @@ export default function AuthModal() {
             {step === "form" ? (
               <>
                 <div className="text-[11px] font-bold uppercase tracking-[0.4em] text-[var(--accent)]">AURA</div>
-                <h2 className="font-display mt-2 text-[34px] font-semibold leading-none">{mode === "register" ? "Создать аккаунт" : "С возвращением"}</h2>
-                <p className="mt-2 text-[13px] text-white/55">{mode === "register" ? "Подтвердим почту кодом — и можно переносить плейлисты." : "Войдите, чтобы вернуться к своей музыке."}</p>
+                <h2 className="font-display mt-2 text-[34px] font-semibold leading-none">{mode === "register" ? "Создать аккаунт" : mode === "forgot" ? "Новый пароль" : "С возвращением"}</h2>
+                <p className="mt-2 text-[13px] text-white/55">{mode === "register" ? "Подтвердим почту кодом — и можно переносить плейлисты." : mode === "forgot" ? "Пришлём код на почту — и вы зададите новый пароль." : "Войдите, чтобы вернуться к своей музыке."}</p>
 
                 <div className="mt-5 grid grid-cols-2 rounded-2xl bg-white/[0.07] p-1">
-                  {(["register", "login"] as Mode[]).map((m) => (
+                  {(["register", "login"] as const).map((m) => (
                     <button key={m} type="button" onClick={() => { setMode(m); setErr(""); }} className={`rounded-xl py-2 text-[13px] font-semibold transition-all ${mode === m ? "bg-white text-black" : "text-white/65"}`}>
                       {m === "register" ? "Регистрация" : "Вход"}
                     </button>
@@ -152,12 +154,22 @@ export default function AuthModal() {
                 <form onSubmit={submitForm} className="mt-4 space-y-3">
                   {mode === "register" && <input className="ph-input" placeholder="Имя" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="name" />}
                   <input className="ph-input" type="email" placeholder="Почта" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-                  <input className="ph-input" type="password" placeholder="Пароль (минимум 6 символов)" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete={mode === "register" ? "new-password" : "current-password"} />
+                  <input className="ph-input" type="password" placeholder={mode === "forgot" ? "Новый пароль (минимум 6 символов)" : "Пароль (минимум 6 символов)"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete={mode === "login" ? "current-password" : "new-password"} />
                   {err && <div className="rounded-xl bg-red-500/15 px-3 py-2 text-[13px] text-red-200">{err}</div>}
                   <button className="btn-accent w-full" disabled={busy}>
-                    {busy ? "Секунду…" : mode === "register" ? "Получить код на почту" : "Войти"}
+                    {busy ? "Секунду…" : mode === "register" ? "Получить код на почту" : mode === "forgot" ? "Получить код" : "Войти"}
                   </button>
                 </form>
+                {mode === "login" && (
+                  <button className="mt-3 w-full text-center text-[12px] text-white/45 hover:text-white/70" onClick={() => { setMode("forgot"); setErr(""); }}>
+                    Забыли пароль?
+                  </button>
+                )}
+                {mode === "forgot" && (
+                  <button className="mt-3 w-full text-center text-[12px] text-white/45 hover:text-white/70" onClick={() => { setMode("login"); setErr(""); }}>
+                    ← Вернуться ко входу
+                  </button>
+                )}
                 <button className="mt-3 w-full text-center text-[12px] text-white/45 hover:text-white/70" onClick={close}>
                   Продолжить без аккаунта
                 </button>
@@ -169,7 +181,7 @@ export default function AuthModal() {
                 </div>
                 <h2 className="font-display mt-4 text-[32px] font-semibold leading-none">Введите код</h2>
                 <p className="mt-2 text-[13px] text-white/55">
-                  {delivered ? "Мы отправили 6-значный код на" : "Код подтверждения для"} <b className="text-white">{email}</b>
+                  {resetFlow ? "Код для смены пароля " : delivered ? "Мы отправили 6-значный код на" : "Код подтверждения для"} <b className="text-white">{email}</b>
                 </p>
 
                 {devCode && (

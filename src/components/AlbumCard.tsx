@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { useStore } from "@/lib/store";
+import { tempoFor } from "@/lib/tempo";
 import { Cover } from "./ui";
 import { NoteI } from "./icons";
 
@@ -56,7 +57,7 @@ export default function AlbumCard() {
   }, [playing]);
 
   return (
-    <div data-intro className="pointer-events-none fixed left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-[38%]" style={{ perspective: 900 }}>
+    <div data-intro id="album" className="pointer-events-none fixed left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-[38%]" style={{ perspective: 900 }}>
       <div ref={wrap}>
         <div
           ref={card}
@@ -78,6 +79,7 @@ export default function AlbumCard() {
             <div className="truncate text-[13px] font-semibold leading-tight">{current ? current.title : "Ничего не играет"}</div>
             <div className="mt-0.5 truncate text-[11px] text-white/65">{current ? `${current.album ? current.album + " · " : ""}${current.artist}` : "Выберите трек в поиске"}</div>
             {current && coverOnly && <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">Клипа нет — играет с обложкой</div>}
+            {current && <div className="mt-1 text-[10px] tabular-nums text-white/45">♪ {tempoFor(current)} BPM</div>}
           </div>
         </div>
       </div>

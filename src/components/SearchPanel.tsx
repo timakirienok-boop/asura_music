@@ -49,7 +49,7 @@ export default function SearchPanel() {
   const empty = res && !all.length && !res.artists.length;
 
   return (
-    <Presence open={open} className="fixed bottom-[104px] left-1/2 z-40 w-[min(880px,95vw)] -translate-x-1/2 sm:bottom-[112px]">
+    <Presence open={open} className="panel-search fixed bottom-[104px] left-1/2 z-40 w-[min(880px,95vw)] -translate-x-1/2 sm:bottom-[112px]">
       <div className="glass-strong overflow-hidden rounded-[30px]">
         <div className="scroll-y max-h-[58vh] px-5 pb-2 pt-5">
           {!res && !loading && (

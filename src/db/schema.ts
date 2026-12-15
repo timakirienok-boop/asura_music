@@ -68,6 +68,7 @@ export const tracks = pgTable(
     cover: text("cover").notNull().default(""),
     duration: integer("duration").notNull().default(0),
     hasClip: boolean("has_clip").notNull().default(true),
+    bpm: integer("bpm").notNull().default(0),
     source: text("source").notNull().default("catalog"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },

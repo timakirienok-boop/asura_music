@@ -16,6 +16,7 @@ export type TrackDTO = {
   duration: number;
   source: string;
   hasClip?: boolean;
+  bpm?: number;
 };
 
 export type ArtistDTO = { id: number; name: string; slug: string; genre: string; image: string; aliases: string };
@@ -31,6 +32,7 @@ export function toDTO(r: typeof tracks.$inferSelect): TrackDTO {
     duration: r.duration,
     source: r.source,
     hasClip: r.hasClip,
+    bpm: r.bpm || undefined,
   };
 }
 
@@ -38,7 +40,7 @@ let seeding: Promise<void> | null = null;
 
 type Catalog = {
   artists: { name: string; slug: string; genre: string; image: string; aliases: string[] }[];
-  tracks: { ytId: string; title: string; artist: string; album: string; cover: string; duration: number; hasClip?: boolean }[];
+  tracks: { ytId: string; title: string; artist: string; album: string; cover: string; duration: number; hasClip?: boolean; bpm?: number }[];
 };
 
 export function ensureSeed() {
@@ -46,7 +48,15 @@ export function ensureSeed() {
     seeding = (async () => {
       const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(tracks).where(eq(tracks.source, "catalog"));
       const cat = catalogData as Catalog;
-      if (n >= cat.tracks.length) return;
+      // also re-run when an older DB has the tracks but not yet their detected tempos
+      const expectedBpm = cat.tracks.filter((t) => t.bpm).length;
+      if (n >= cat.tracks.length) {
+        const [{ withBpm }] = await db
+          .select({ withBpm: sql<number>`count(*)::int` })
+          .from(tracks)
+          .where(sql`${tracks.source} = 'catalog' and ${tracks.bpm} > 0`);
+        if (withBpm >= expectedBpm) return;
+      }
       for (let i = 0; i < cat.artists.length; i += 50) {
         await db
           .insert(artists)
@@ -59,8 +69,11 @@ export function ensureSeed() {
       for (let i = 0; i < cat.tracks.length; i += 100) {
         await db
           .insert(tracks)
-          .values(cat.tracks.slice(i, i + 100).map((t) => ({ ...t, hasClip: t.hasClip ?? true, source: "catalog" })))
-          .onConflictDoNothing();
+          .values(cat.tracks.slice(i, i + 100).map((t) => ({ ...t, hasClip: t.hasClip ?? true, bpm: t.bpm ?? 0, source: "catalog" })))
+          .onConflictDoUpdate({
+            target: tracks.ytId,
+            set: { bpm: sql`excluded.bpm`, hasClip: sql`excluded.has_clip` },
+          });
       }
     })().catch((e) => {
       seeding = null;
@@ -82,6 +95,7 @@ export async function upsertTrack(t: Omit<TrackDTO, "id">) {
       cover: t.cover ?? "",
       duration: Math.max(0, Math.round(t.duration || 0)),
       hasClip: t.hasClip ?? true,
+      bpm: t.bpm ?? 0,
       source: t.source || "web",
     })
     .onConflictDoNothing()

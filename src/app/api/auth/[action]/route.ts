@@ -47,6 +47,20 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ action: st
   }
 }
 
+/** Validates a 6-digit emailed code. Returns an error message(+status) or null when the code is good. */
+async function checkCode(email: string, codeRaw: string): Promise<{ message: string; status: number } | null> {
+  const code = codeRaw.replace(/\D/g, "");
+  if (code.length !== 6) return { message: "Введите 6-значный код", status: 400 };
+  const [row] = await db.select().from(emailCodes).where(eq(emailCodes.email, email)).orderBy(desc(emailCodes.createdAt)).limit(1);
+  if (!row || row.expiresAt < new Date()) return { message: "Код истёк — запросите новый", status: 410 };
+  if (row.attempts >= 5) return { message: "Слишком много попыток — запросите новый код", status: 429 };
+  if (row.codeHash !== hashCode(email, code)) {
+    await db.update(emailCodes).set({ attempts: row.attempts + 1 }).where(eq(emailCodes.id, row.id));
+    return { message: "Неверный код", status: 400 };
+  }
+  return null;
+}
+
 async function handle(req: NextRequest, ctx: { params: Promise<{ action: string }> }) {
   const { action } = await ctx.params;
   let body: Record<string, string> = {};
@@ -89,6 +103,32 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ action: string 
     return Response.json({ ok: true, user: { id: u.id, email: u.email, name: u.name } });
   }
 
+  if (action === "forgot") {
+    // password recovery: email a code, then POST it to "reset" together with the new password
+    const [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    if (!u) return err("Аккаунт с такой почтой не найден", 404);
+    const [last] = await db.select().from(emailCodes).where(eq(emailCodes.email, email)).orderBy(desc(emailCodes.createdAt)).limit(1);
+    if (last && Date.now() - last.createdAt.getTime() < 30_000) return err("Подождите 30 секунд перед повторной отправкой", 429);
+    const info = await issueCode(email, u.name);
+    return Response.json({ ok: true, needsVerify: true, email, ...info });
+  }
+
+  if (action === "reset") {
+    const password = String(body.password ?? "");
+    if (password.length < 6) return err("Пароль — минимум 6 символов");
+    const bad = await checkCode(email, String(body.code ?? ""));
+    if (bad) return err(bad.message, bad.status);
+    const [u] = await db
+      .update(users)
+      .set({ passwordHash: hashPassword(password), verified: true })
+      .where(eq(users.email, email))
+      .returning();
+    if (!u) return err("Аккаунт не найден", 404);
+    await db.delete(emailCodes).where(and(eq(emailCodes.email, email)));
+    await createSession(u.id);
+    return Response.json({ ok: true, user: { id: u.id, email: u.email, name: u.name } });
+  }
+
   if (action === "resend") {
     const [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
     if (!u || u.verified) return err("Аккаунт не найден или уже подтверждён", 404);
@@ -99,15 +139,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ action: string 
   }
 
   if (action === "verify") {
-    const code = String(body.code ?? "").replace(/\D/g, "");
-    if (code.length !== 6) return err("Введите 6-значный код");
-    const [row] = await db.select().from(emailCodes).where(eq(emailCodes.email, email)).orderBy(desc(emailCodes.createdAt)).limit(1);
-    if (!row || row.expiresAt < new Date()) return err("Код истёк — запросите новый", 410);
-    if (row.attempts >= 5) return err("Слишком много попыток — запросите новый код", 429);
-    if (row.codeHash !== hashCode(email, code)) {
-      await db.update(emailCodes).set({ attempts: row.attempts + 1 }).where(eq(emailCodes.id, row.id));
-      return err("Неверный код");
-    }
+    const bad = await checkCode(email, String(body.code ?? ""));
+    if (bad) return err(bad.message, bad.status);
     const [u] = await db.update(users).set({ verified: true }).where(eq(users.email, email)).returning();
     if (!u) return err("Аккаунт не найден", 404);
     await db.delete(emailCodes).where(and(eq(emailCodes.email, email)));

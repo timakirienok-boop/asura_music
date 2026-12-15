@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { useStore } from "@/lib/store";
 import { createPlayer, loadYouTubeAPI, ytCtl } from "@/lib/ytplayer";
 import { accentFromCover } from "@/lib/color";
+import BeatNotes from "./BeatNotes";
 
 /** Full-bleed living background: the music video of the current track + glow edges. */
 export default function Stage() {
@@ -94,33 +95,8 @@ export default function Stage() {
     return () => clearTimeout(id);
   }, [current, buffering]);
 
-  // beat pulse: the edge glow "knocks" to a steady tempo derived from the track
-  // (YouTube audio is cross-origin, so no real analyser — tempo is stable per track instead)
-  useEffect(() => {
-    const root = document.documentElement;
-    const el = glowRef.current;
-    if (!playing || !current) {
-      gsap.to(root, { "--beat": 0, duration: 0.4, overwrite: "auto" } as gsap.TweenVars);
-      if (el) gsap.to(el, { opacity: 0.55, duration: 0.4 });
-      return;
-    }
-    let h = 2166136261;
-    for (let i = 0; i < current.ytId.length; i++) {
-      h ^= current.ytId.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    const bpm = 118 + ((h >>> 0) % 36); // 118–153 BPM, typical for this catalogue
-    const beat = 60 / bpm;
-    const tl = gsap.timeline({ repeat: -1 });
-    tl.set(root, { "--beat": 1 } as gsap.TweenVars)
-      .fromTo(el, { opacity: 1 }, { opacity: 0.5, duration: beat * 0.92, ease: "power2.out" }, 0)
-      .to(root, { "--beat": 0, duration: beat * 0.92, ease: "power2.out" }, 0)
-      .to({}, { duration: beat * 0.08 }); // hold at zero so one loop == exactly one beat
-    return () => {
-      tl.kill();
-      gsap.set(root, { "--beat": 0 } as gsap.TweenVars);
-    };
-  }, [playing, current]);
+  // the beat itself (glow pulse + jumping notes, locked to playback time and the
+  // track's real BPM) lives in <BeatNotes/> below
 
   // ambient blobs + glow breathing
   useEffect(() => {
@@ -163,6 +139,7 @@ export default function Stage() {
       <div className="vignette" />
       <div className="floor-glow" />
       <div ref={glowRef} className="edge-glow" />
+      <BeatNotes />
     </>
   );
 }

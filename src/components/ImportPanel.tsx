@@ -106,7 +106,7 @@ export default function ImportPanel() {
   };
 
   return (
-    <Presence open={open} className="fixed bottom-[104px] left-1/2 z-40 w-[min(720px,95vw)] -translate-x-1/2 sm:bottom-[112px]">
+    <Presence open={open} className="panel-import fixed bottom-[104px] left-1/2 z-40 w-[min(720px,95vw)] -translate-x-1/2 sm:bottom-[112px]">
       <div className="glass-strong rounded-[30px] p-5 sm:p-6">
         <div data-stagger className="flex items-start justify-between">
           <div>

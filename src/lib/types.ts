@@ -9,6 +9,8 @@ export type Track = {
   source: string;
   /** false = no music video for this track (audio/Topic version) — player runs in cover mode */
   hasClip?: boolean;
+  /** real tempo detected from the track's audio (Deezer preview analysis) — drives the beat-synced glow/notes */
+  bpm?: number;
 };
 
 export type Artist = {

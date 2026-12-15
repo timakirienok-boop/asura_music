@@ -89,7 +89,7 @@ export default function HomePanel() {
   );
 
   return (
-    <Presence open={open} className="fixed bottom-[104px] left-1/2 z-40 w-[min(900px,95vw)] -translate-x-1/2 sm:bottom-[112px]">
+    <Presence open={open} className="panel-home fixed bottom-[104px] left-1/2 z-40 w-[min(900px,95vw)] -translate-x-1/2 sm:bottom-[112px]">
       <div className="glass-strong overflow-hidden rounded-[30px]">
         <div className="flex items-center gap-1 border-b border-white/10 px-4 pt-3">
           {view.kind === "artist" || view.kind === "playlist" ? (
