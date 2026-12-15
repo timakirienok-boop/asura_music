@@ -69,6 +69,94 @@ const NEW = [
     aliases: ["toxis", "токсис"],
     titles: ["I GOT U", "NOTHING", "Hurtz", "I Say Ya", "NaNaNa", "Крит"],
   },
+  // ---- SoundCloud generation: hand-picked official uploads (id / title / length; clip:false = audio only) ----
+  {
+    name: "FORTUNA 812",
+    genre: "Cloud Rap",
+    aliases: ["фортуна", "фортуна 812", "fortuna 812", "fortuna"],
+    videos: [
+      { id: "XRzVc3ZBx1c", title: "ParisLove", duration: 112 },
+      { id: "geHiScBdnUA", title: "Closer To Her", duration: 139 },
+      { id: "kQPh3PccY7M", title: "go with me", duration: 95 },
+      { id: "Pd1-FzEI4Oc", title: "TryToFriend", duration: 113, clip: false },
+      { id: "-Nf7Mh93aYA", title: "FUTURA", duration: 93 },
+      { id: "jJXGzG2s6IE", title: "Простужен", duration: 95 },
+    ],
+  },
+  {
+    name: "MAYOT",
+    genre: "RU Rap",
+    aliases: ["майот", "mayot"],
+    videos: [
+      { id: "SNz5H1PnE1E", title: "Не поменяло", duration: 144 },
+      { id: "CNGE3sFBjys", title: "High", duration: 148 },
+      { id: "brsJw3U6AGU", title: "Лилия", duration: 109 },
+      { id: "jlZ8MW4nYl0", title: "Лондон", duration: 210 },
+      { id: "aqKuKy29lD0", title: "Сможем ли Мы", duration: 187 },
+      { id: "hTVa_KHJNRQ", title: "Будет лучше", duration: 162, clip: false },
+    ],
+  },
+  {
+    name: "MADK1D",
+    genre: "Cloud Rap",
+    aliases: ["madk1d", "мадк1д"],
+    videos: [
+      { id: "3KVuiRBk5RI", title: "дырки в штанах", duration: 109 },
+      { id: "N9ZjkSrsZRA", title: "8 миля", duration: 117 },
+      { id: "J7NFL-eOxiQ", title: "ДИНАСТИЯ", duration: 165 },
+      { id: "vz0b4O6_Ag8", title: "питер паркер", duration: 137 },
+      { id: "GaGOwFAlwkU", title: "ты че обиделась", duration: 90, clip: false },
+      { id: "rHIer9aa6PI", title: "Толпы", duration: 110 },
+    ],
+  },
+  {
+    name: "Вышел Покурить",
+    genre: "Cloud Rap",
+    aliases: ["вышел покурить", "vyshel pokurit"],
+    videos: [
+      { id: "Ak7P6OFpOo4", title: "ангелы тоже плачут", duration: 226 },
+      { id: "-ofvqUPA8B4", title: "сопротивление", duration: 216 },
+      { id: "OTcqZvJkM_k", title: "на дне черной воды", duration: 186 },
+      { id: "HcPXeHY7eeA", title: "пока все спят", duration: 298 },
+      { id: "qi98XqkSGK4", title: "кино", duration: 178 },
+      { id: "1gM7i1Bu67A", title: "никому не нужны", duration: 106 },
+    ],
+  },
+  {
+    name: "Чёрный Принц",
+    genre: "RU Rap",
+    aliases: ["черный принц", "чёрный принц", "cherny prints"],
+    videos: [
+      { id: "1ejQNEphDEk", title: "Звёзды", duration: 211, clip: false },
+      { id: "pGSc5QgtBPs", title: "Бывает так", duration: 216, clip: false },
+      { id: "xvA-_Jyw9ls", title: "Говорят...", duration: 229, clip: false },
+      { id: "1XnOezc03XA", title: "На**ли Sheффа", duration: 230, clip: false },
+      { id: "gOUx3DFmvgM", title: "Правда", duration: 282 },
+    ],
+  },
+  {
+    name: "Тёмный Принц",
+    genre: "Cloud Rap",
+    aliases: ["темный принц", "тёмный принц", "dark prince"],
+    videos: [
+      { id: "zehekfEnIcQ", title: "вклубе", duration: 100, clip: false },
+      { id: "rkOMun42hkc", title: "овердоз", duration: 89 },
+      { id: "KcYaVXGDI5c", title: "утекай", duration: 101, clip: false },
+      { id: "R2KxGzTI9gA", title: "одной из", duration: 166, clip: false },
+      { id: "ZUYN1EBWqkY", title: "one more time", duration: 111, clip: false },
+      { id: "9rStD5w19Oo", title: "отвратительный король", duration: 112, clip: false },
+    ],
+  },
+  {
+    // already in the catalogue — only new songs are appended
+    name: "OG Buda",
+    genre: "RU Rap",
+    videos: [
+      { id: "2f5KgODC5p0", title: "6AM в Будапеште", duration: 194 },
+      { id: "J67HMDK6rMQ", title: "Сделай Мне Приятно Щас", duration: 144 },
+      { id: "xQv4JsaBeTo", title: "Бандит", duration: 226 },
+    ],
+  },
 ];
 
 const PER_ARTIST = 6;
@@ -174,46 +262,57 @@ let addedTracks = 0;
 
 for (const a of NEW) {
   const slug = slugify(a.name);
-  if (haveSlugs.has(slug)) {
-    console.log("SKIP already present:", a.name);
-    continue;
-  }
+  const exists = haveSlugs.has(slug);
   const found = [];
-  for (const t of a.titles) {
-    const r = await pickFor(a, t);
-    if (r && !found.some((f) => f.ytId === r.ytId || norm(f.cleanTitle) === norm(t)) && !seenYt.has(r.ytId)) found.push({ ...r, cleanTitle: t });
-  }
-  if (found.length < PER_ARTIST) {
-    const have = new Set([...seenYt, ...found.map((f) => f.ytId)]);
-    found.push(...(await fillFor(a, have, PER_ARTIST - found.length)));
+  if (a.videos) {
+    // hand-picked official uploads; clip:false marks audio-only (Topic) versions
+    for (const v of a.videos) {
+      if (seenYt.has(v.id)) continue;
+      if (await isEmbeddable(v.id)) found.push({ ytId: v.id, cleanTitle: v.title, duration: v.duration, thumb: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, clip: v.clip !== false });
+      else console.log("  not embeddable, skipped:", a.name, "-", v.title);
+    }
+  } else if (!exists) {
+    for (const t of a.titles) {
+      const r = await pickFor(a, t);
+      if (r && !found.some((f) => f.ytId === r.ytId || norm(f.cleanTitle) === norm(t)) && !seenYt.has(r.ytId)) found.push({ ...r, cleanTitle: t });
+    }
+    if (found.length < PER_ARTIST) {
+      const have = new Set([...seenYt, ...found.map((f) => f.ytId)]);
+      found.push(...(await fillFor(a, have, PER_ARTIST - found.length)));
+    }
   }
   const tracks = [];
-  for (const f of found.slice(0, PER_ARTIST)) {
+  for (const f of found.slice(0, a.videos ? found.length : PER_ARTIST)) {
     if (seenYt.has(f.ytId)) continue;
     seenYt.add(f.ytId);
-    tracks.push({ ytId: f.ytId, title: f.cleanTitle, artist: a.name, duration: f.duration, cover: f.thumb, album: "", hasClip: hasClip(f) });
+    tracks.push({ ytId: f.ytId, title: f.cleanTitle, artist: a.name, duration: f.duration, cover: f.thumb, album: "", hasClip: f.clip ?? hasClip(f) });
   }
   if (!tracks.length) {
-    console.log("NO TRACKS FOUND:", a.name);
+    console.log(exists ? "nothing new for" : "NO TRACKS FOUND:", a.name);
     continue;
   }
   const artist = { name: a.name, slug, genre: a.genre, aliases: a.aliases ?? [], image: "" };
   // Deezer enrichment (artist photo + square album covers)
-  const ja = await deezer(`/search/artist?q=${encodeURIComponent(a.name.replace(/ & .*/, ""))}&limit=1`);
-  artist.image = ja?.data?.[0]?.picture_big ?? "";
-  await sleep(120);
+  if (!exists) {
+    const ja = await deezer(`/search/artist?q=${encodeURIComponent(a.name.replace(/ & .*/, ""))}&limit=1`);
+    artist.image = ja?.data?.[0]?.picture_big ?? "";
+    await sleep(120);
+  }
   for (const t of tracks) {
     const q = `artist:"${a.name.replace(/ & .*/, "").replace(/"/g, "")}" track:"${t.title.replace(/"/g, "")}"`;
     const j = await deezer(`/search?q=${encodeURIComponent(q)}&limit=1`);
     const hit = j?.data?.[0];
-    if (hit?.album?.cover_big) {
+    if (hit?.album?.cover_big && norm(hit.artist?.name ?? "").includes(norm(a.name).split(" ")[0])) {
       t.cover = hit.album.cover_big;
       t.album = hit.album.title ?? "";
     }
     await sleep(110);
   }
-  if (!artist.image) artist.image = tracks[0]?.cover ?? "";
-  catalog.artists.push(artist);
+  if (!exists) {
+    if (!artist.image) artist.image = tracks[0]?.cover ?? "";
+    catalog.artists.push(artist);
+    haveSlugs.add(slug);
+  }
   catalog.tracks.push(...tracks);
   addedTracks += tracks.length;
   console.log(a.name, tracks.length, tracks.map((t) => `${t.title}${t.hasClip ? "" : " [audio-only]"}`).join(" | "));

@@ -14,6 +14,7 @@ import QueuePanel from "./QueuePanel";
 import PlayerBar from "./PlayerBar";
 import SourceMenu from "./SourceMenu";
 import ProfilePanel from "./ProfilePanel";
+import LyricsPanel from "./LyricsPanel";
 import SearchPanel from "./SearchPanel";
 import HomePanel from "./HomePanel";
 import ImportPanel from "./ImportPanel";
@@ -136,6 +137,7 @@ export default function App() {
         if (st.authOpen) useStore.setState({ authOpen: false });
         else if (st.profileOpen) useStore.setState({ profileOpen: false });
         else if (st.sourceMenu) useStore.setState({ sourceMenu: false });
+        else if (st.lyricsOpen) st.setLyrics(false);
         else useStore.setState({ panel: null });
         return;
       }
@@ -172,6 +174,13 @@ export default function App() {
       });
     }
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // subtitles column was left open last time
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("aura_lyrics") === "1") useStore.setState({ lyricsOpen: true });
+    } catch {}
   }, []);
 
   // background audio session + OS playback state
@@ -233,6 +242,7 @@ export default function App() {
       <ImportPanel />
       <SourceMenu />
       <ProfilePanel />
+      <LyricsPanel />
       <PlayerBar />
       <AuthModal />
       <Toast />

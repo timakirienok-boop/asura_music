@@ -111,6 +111,12 @@ export const CloseI = mk(
 );
 export const CheckI = mk(<path {...stroke} d="m4 12.5 5 5L20 6.5" />);
 export const PlusI = mk(<path {...stroke} d="M12 5v14M5 12h14" />);
+export const LyricsI = mk(
+  <g {...stroke}>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="M7 10.5h4M13 10.5h4M7 14.5h10" />
+  </g>,
+);
 export const TrashI = mk(
   <g {...stroke}>
     <path d="M4 7h16" />

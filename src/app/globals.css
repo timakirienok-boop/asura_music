@@ -278,6 +278,41 @@ input[type="range"].vol::-webkit-slider-thumb {
   will-change: transform, opacity;
 }
 
+/* ---------- subtitles column ---------- */
+.lyrics-scroll {
+  scrollbar-width: none;
+}
+.lyrics-scroll::-webkit-scrollbar {
+  display: none;
+}
+.lyric-line {
+  padding: 5px 0;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transform-origin: left center;
+  transition:
+    color 0.45s,
+    font-size 0.45s,
+    transform 0.45s,
+    text-shadow 0.45s;
+}
+.lyric-line:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+.lyric-line.past {
+  color: rgba(255, 255, 255, 0.28);
+}
+.lyric-line.on {
+  font-family: var(--font-outfit), "Segoe UI", system-ui, sans-serif;
+  font-size: 19px;
+  font-weight: 600;
+  color: #fff;
+  transform: scale(1.03);
+  text-shadow: 0 0 22px hsl(var(--h) 100% 60% / 0.55);
+}
 /* phone-only bits (hidden on desktop) */
 .show-xs {
   display: none;
@@ -438,6 +473,22 @@ input[type="range"].vol::-webkit-slider-thumb {
   }
   .bar-act {
     grid-area: act;
+  }
+
+  /* ---------- subtitles: a column on the right, between the top bar and the player ---------- */
+  .lyrics-panel {
+    top: 140px !important;
+    right: 8px !important;
+    width: min(310px, 82vw) !important;
+    translate: none !important;
+  }
+  .lyrics-panel .glass-strong {
+    max-height: calc(100dvh - 140px - var(--bar-h) - 16px);
+    background: rgba(12, 9, 22, 0.95);
+  }
+  /* the album card would sit right behind the column */
+  .lyrics-on #album {
+    opacity: 0 !important;
   }
 
   /* ---------- auth: bottom sheet that stays above the keyboard ---------- */

@@ -10,6 +10,7 @@ import {
   HeartI,
   HomeI,
   LinkI,
+  LyricsI,
   MuteI,
   NextI,
   PauseI,
@@ -122,6 +123,9 @@ export default function PlayerBar() {
           </button>
           <button aria-label="Поиск" className={`icon-btn ${s.panel === "search" ? "on" : ""}`} onClick={() => s.setPanel("search")}>
             <SearchI size={20} />
+          </button>
+          <button aria-label="Субтитры" className={`icon-btn hide-sm ${s.lyricsOpen ? "on" : ""}`} onClick={() => s.setLyrics(!s.lyricsOpen)}>
+            <LyricsI size={20} />
           </button>
           <button aria-label="Библиотека" className={`icon-btn ${s.panel === "home" ? "on" : ""}`} onClick={() => s.setPanel("home")}>
             <HomeI size={20} />

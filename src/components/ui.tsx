@@ -16,7 +16,7 @@ export function Presence({
   children: ReactNode;
   className?: string;
   style?: CSSProperties;
-  origin?: "bottom" | "left" | "center";
+  origin?: "bottom" | "left" | "center" | "right";
 }) {
   const [mounted, setMounted] = useState(open);
   const ref = useRef<HTMLDivElement>(null);
@@ -30,7 +30,7 @@ export function Presence({
     if (!el || !mounted) return;
     if (open) {
       const from =
-        origin === "left" ? { x: -40, y: 0 } : origin === "center" ? { x: 0, y: 14 } : { x: 0, y: 36 };
+        origin === "left" ? { x: -40, y: 0 } : origin === "right" ? { x: 40, y: 0 } : origin === "center" ? { x: 0, y: 14 } : { x: 0, y: 36 };
       gsap.killTweensOf(el);
       gsap.fromTo(
         el,
@@ -46,7 +46,7 @@ export function Presence({
         opacity: 0,
         scale: 0.96,
         y: origin === "left" ? 0 : 20,
-        x: origin === "left" ? -30 : 0,
+        x: origin === "left" ? -30 : origin === "right" ? 30 : 0,
         filter: "blur(8px)",
         duration: 0.28,
         ease: "power2.in",

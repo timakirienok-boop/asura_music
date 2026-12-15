@@ -44,6 +44,8 @@ type State = {
   authOpen: boolean;
   /** profile / cabinet panel */
   profileOpen: boolean;
+  /** subtitles column (lyrics) */
+  lyricsOpen: boolean;
   importPlatform: string;
   toast: string | null;
 
@@ -59,6 +61,7 @@ type State = {
   toggleLike: (t: Track) => Promise<void>;
   setPanel: (p: Panel) => void;
   openHome: (v?: HomeView) => void;
+  setLyrics: (v: boolean) => void;
   showToast: (m: string) => void;
   onPlayerState: (s: number) => void;
   onPlayerError: () => void;
@@ -97,6 +100,7 @@ export const useStore = create<State>((set, get) => ({
   sourceMenu: false,
   authOpen: false,
   profileOpen: false,
+  lyricsOpen: false,
   importPlatform: "auto",
   toast: null,
 
@@ -235,6 +239,15 @@ export const useStore = create<State>((set, get) => ({
   // panels are mutually exclusive: opening one closes the profile cabinet
   setPanel: (p) => set((s) => ({ panel: s.panel === p ? null : p, sourceMenu: false, profileOpen: false })),
   openHome: (v) => set({ panel: "home", sourceMenu: false, profileOpen: false, homeView: v ?? { kind: "browse" } }),
+
+  setLyrics: (v) => {
+    try {
+      localStorage.setItem("aura_lyrics", v ? "1" : "0");
+    } catch {}
+    // the column lives on the stage: switching it on closes whatever sheet was open
+    if (typeof document !== "undefined") document.documentElement.classList.toggle("lyrics-on", v);
+    set({ lyricsOpen: v, ...(v ? { panel: null, sourceMenu: false, profileOpen: false } : {}) });
+  },
 
   showToast: (m) => {
     clearTimeout(toastTimer);
