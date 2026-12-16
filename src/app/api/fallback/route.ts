@@ -1,39 +1,17 @@
 import { NextRequest } from "next/server";
-import { norm } from "@/lib/importers";
+import { matchSong, norm } from "@/lib/songmatch";
 import { isEmbeddable, searchYouTube, type YTResult } from "@/lib/youtube";
 
 export const dynamic = "force-dynamic";
 
-// other takes / compilations — not the song itself (lyrics and "audio only" uploads are the song)
-const BAD = /(reaction|react|type beat|slowed|sped up|speed up|nightcore|remix|cover|karaoke|instrumental|8d|bass boosted|1 hour|10 hours|mix|playlist|compilation|interview|full album|tiktok|shorts|#shorts|snippet|leak|\blive\b)/i;
-
-/**
- * True when an upload title is exactly this song: "Talk", "Yeat - Talk (Lyrics)", "Talk by Yeat"…
- * — not "No morë talk" or "Talk 2 God", which only share a word.
- */
-function isThisSong(uploadTitle: string, artist: string, title: string) {
-  const c = norm(
-    uploadTitle
-      .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
-      .replace(/\b(feat|ft|prod|produced by)\.?\s.*$/i, " ")
-      .replace(/^\d+\s*[.\-]\s*/, " ")
-      .replace(/\b(official (audio|video|music video|visualizer|lyric video)|audio|video|lyrics|lyric|hd|hq|4k|explicit|remaster(ed)?|clean|version|by)\b/gi, " "),
-  );
-  const ti = norm(title);
-  const a = norm(artist);
-  const aTok = a.split(" ").reduce((best, w) => (w.length >= 3 && w.length > best.length ? w : best), "");
-  if (c === ti) return true;
-  for (const pre of [a, aTok]) {
-    if (pre && (c === `${pre} ${ti}` || c === `${ti} ${pre}`)) return true;
-  }
-  return false;
-}
+// not the song at all (matchSong already rejects other takes: remix, slowed, clean, feat. …)
+const BAD = /(reaction|react|playlist|compilation|interview|full album|1 hour|10 hours|tiktok|shorts|#shorts)/i;
 
 /**
  * Finds alternative, embeddable YouTube versions of a track whose clip is unavailable, best
- * first: official audio, then lyric videos and re-uploads from other channels. The player tries
- * them one by one in cover mode (audio + album artwork, no video) — an upload blocked for the
- * listener must not hide the next one.
+ * first: official audio, then lyric videos and re-uploads from other channels. Only uploads
+ * that are exactly this song are returned — "Talk (feat. NLE Choppa)" is not "Talk".
+ * The player tries them one by one in cover mode (audio + album artwork, no video).
  * GET /api/fallback?artist=...&title=...&exclude=<broken ytId>
  */
 export async function GET(req: NextRequest) {
@@ -55,7 +33,7 @@ export async function GET(req: NextRequest) {
       continue;
     }
     for (const r of res) {
-      if (seen.has(r.ytId) || r.duration < 60 || r.duration > 600 || BAD.test(r.title) || !isThisSong(r.title, artist, title)) continue;
+      if (seen.has(r.ytId) || r.duration < 60 || r.duration > 600 || BAD.test(r.title) || matchSong(r.title, artist, title) !== 2) continue;
       seen.add(r.ytId);
       const hay = norm(r.title + " " + r.channel);
       const hit = titleWords.length ? titleWords.filter((w) => hay.includes(w)).length / titleWords.length : 0;

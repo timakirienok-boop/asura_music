@@ -48,11 +48,21 @@ type Catalog = {
 export function ensureSeed() {
   if (!seeding) {
     seeding = (async () => {
-      const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(tracks).where(eq(tracks.source, "catalog"));
       const cat = catalogData as Catalog;
+      const ids = cat.tracks.map((t) => t.ytId);
+      // a catalogue video that was replaced by another one leaves the catalogue (likes and playlists keep it)
+      if (ids.length >= 100) {
+        await db.execute(
+          sql`update ${tracks} set source = 'catalog-old' where ${tracks.source} = 'catalog' and ${tracks.ytId} not in (${sql.join(
+            ids.map((id) => sql`${id}`),
+            sql`, `,
+          )})`,
+        );
+      }
+      const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(tracks).where(eq(tracks.source, "catalog"));
       // also re-run when an older DB has the tracks but not yet their detected tempos
       const expectedBpm = cat.tracks.filter((t) => t.bpm).length;
-      if (n >= cat.tracks.length) {
+      if (n === cat.tracks.length) {
         const [{ withBpm }] = await db
           .select({ withBpm: sql<number>`count(*)::int` })
           .from(tracks)
@@ -65,7 +75,7 @@ export function ensureSeed() {
           .values(cat.artists.slice(i, i + 50).map((a) => ({ ...a, aliases: a.aliases.join(",") })))
           .onConflictDoUpdate({
             target: artists.slug,
-            set: { image: sql`excluded.image`, genre: sql`excluded.genre`, aliases: sql`excluded.aliases` },
+            set: { name: sql`excluded.name`, image: sql`excluded.image`, genre: sql`excluded.genre`, aliases: sql`excluded.aliases` },
           });
       }
       for (let i = 0; i < cat.tracks.length; i += 100) {
@@ -74,7 +84,14 @@ export function ensureSeed() {
           .values(cat.tracks.slice(i, i + 100).map((t) => ({ ...t, hasClip: t.hasClip ?? true, bpm: t.bpm ?? 0, source: "catalog" })))
           .onConflictDoUpdate({
             target: tracks.ytId,
-            set: { bpm: sql`excluded.bpm`, hasClip: sql`excluded.has_clip` },
+            set: {
+              title: sql`excluded.title`,
+              album: sql`excluded.album`,
+              cover: sql`excluded.cover`,
+              duration: sql`excluded.duration`,
+              hasClip: sql`excluded.has_clip`,
+              bpm: sql`excluded.bpm`,
+            },
           });
       }
     })().catch((e) => {
