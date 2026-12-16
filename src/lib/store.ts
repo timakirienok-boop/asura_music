@@ -80,8 +80,10 @@ let errorStreak = 0;
 /** true while the player skips to the next track after an error (the streak must survive that play) */
 let autoSkip = false;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
-/** how far the fallback chain has gone for a track: 0 = alt video tried, 1 = audio stream tried, 2 = skip */
+/** how far the fallback chain has gone for a track: 0 = other videos, 1 = audio stream, 2 = skip */
 const errorStage = new Map<string, number>();
+/** other YouTube versions of the current track, tried one by one when its clip fails */
+let altQueue: { ytId: string; duration: number }[] = [];
 
 export const useStore = create<State>((set, get) => ({
   catalog: [],
@@ -132,6 +134,7 @@ export const useStore = create<State>((set, get) => ({
     if (!t) return;
     if (!autoSkip) errorStreak = 0;
     errorStage.delete(t.ytId); // a fresh manual play starts the fallback chain from the top
+    altQueue = [];
     bgPause(); // a stream that carried the previous track stops here
     ytCtl.load(t.ytId);
     keepAlive(true); // inside the click: keeps the audio session alive in the background
@@ -326,30 +329,37 @@ export const useStore = create<State>((set, get) => ({
     };
     const cur = get().current;
     if (!cur) return skipAfterError();
-    // 0) another video of the same song → 1) audio stream with the cover → 2) skip
+    const stillHere = () => get().current?.ytId === cur.ytId && !get().streamMode && !get().bg;
+    // 0) other videos of the same song, one by one → 1) audio stream with the cover → 2) skip
     const stage = errorStage.get(cur.ytId) ?? 0;
     if (stage >= 2) return skipAfterError();
-    errorStage.set(cur.ytId, stage + 1);
-    const stillHere = () => get().current?.ytId === cur.ytId && !get().streamMode && !get().bg;
+
+    const alt = altQueue.shift();
+    if (alt) {
+      if (stillHere()) {
+        ytCtl.load(alt.ytId);
+        set({ coverOnly: true, playing: true, buffering: true, ...(alt.duration ? { duration: alt.duration } : {}) });
+      }
+      return;
+    }
 
     if (stage === 0) {
+      errorStage.set(cur.ytId, 1);
       get().showToast("Клип недоступен — ищу другую версию");
       (async () => {
         try {
           const qs = new URLSearchParams({ artist: cur.artist, title: cur.title, exclude: cur.ytId });
           const r = await fetch(`/api/fallback?${qs}`);
           const j = r.ok ? await r.json() : null;
-          if (j?.ytId && stillHere()) {
-            ytCtl.load(j.ytId);
-            set({ coverOnly: true, playing: true, buffering: true, ...(j.duration ? { duration: j.duration } : {}) });
-            return;
-          }
+          if (Array.isArray(j?.candidates)) altQueue = j.candidates.filter((c: { ytId?: unknown }) => typeof c?.ytId === "string");
+          else if (j?.ytId) altQueue = [{ ytId: j.ytId, duration: j.duration }];
         } catch {}
-        if (stillHere()) get().onPlayerError();
+        if (stillHere()) get().onPlayerError(); // loads the first alternative, or moves on to the audio stream
       })();
       return;
     }
 
+    errorStage.set(cur.ytId, 2);
     get().showToast("Видео нет — включаю аудиоверсию");
     (async () => {
       try {
