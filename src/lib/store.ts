@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { ytCtl } from "./ytplayer";
-import { bgBless, bgSeek, keepAlive } from "./keepalive";
+import { anchorPause, bgBless, bgPause, bgPlay, bgSeek, bgVolume, canPlayHls, keepAlive } from "./keepalive";
 import type { Artist, Playlist, Track, User } from "./types";
 
 export type Repeat = "off" | "all" | "one";
@@ -28,6 +28,11 @@ type State = {
   coverOnly: boolean;
   /** true = the page is hidden and the <audio> stream carries the music (hybrid player, see lib/bgaudio.tsx) */
   bg: boolean;
+  /** true = no playable clip for this track: the <audio> stream plays with the cover shown */
+  streamMode: boolean;
+  streamUrl: string | null;
+  /** like tapped while logged out — applied right after the login */
+  pendingLike: Track | null;
   /** last state reported by the YouTube player (-1 unstarted, 1 playing, 2 paused, 3 buffering, 5 cued) */
   playerState: number;
   playing: boolean;
@@ -67,13 +72,16 @@ type State = {
   showToast: (m: string) => void;
   onPlayerState: (s: number) => void;
   onPlayerError: () => void;
+  playStream: (url: string, pos?: number) => Promise<boolean>;
   refreshLikes: () => Promise<void>;
 };
 
 let errorStreak = 0;
+/** true while the player skips to the next track after an error (the streak must survive that play) */
+let autoSkip = false;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
-/** ytIds whose clip already failed once in this playback — we then try an audio (cover) version before skipping */
-const fallbackTried = new Set<string>();
+/** how far the fallback chain has gone for a track: 0 = alt video tried, 1 = audio stream tried, 2 = skip */
+const errorStage = new Map<string, number>();
 
 export const useStore = create<State>((set, get) => ({
   catalog: [],
@@ -88,6 +96,9 @@ export const useStore = create<State>((set, get) => ({
   current: null,
   coverOnly: false,
   bg: false,
+  streamMode: false,
+  streamUrl: null,
+  pendingLike: null,
   playerState: -1,
   playing: false,
   buffering: false,
@@ -119,12 +130,13 @@ export const useStore = create<State>((set, get) => ({
   play: (list, i) => {
     const t = list[i];
     if (!t) return;
-    errorStreak = 0;
-    fallbackTried.delete(t.ytId); // a fresh manual play may try the cover fallback again
+    if (!autoSkip) errorStreak = 0;
+    errorStage.delete(t.ytId); // a fresh manual play starts the fallback chain from the top
+    bgPause(); // a stream that carried the previous track stops here
     ytCtl.load(t.ytId);
     keepAlive(true); // inside the click: keeps the audio session alive in the background
     bgBless(); // …and lets the background-music element play later without a tap (iOS)
-    set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), playing: true, buffering: true, time: 0, duration: t.duration, bgNote: null });
+    set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), streamMode: false, streamUrl: null, playing: true, buffering: true, time: 0, duration: t.duration, bgNote: null });
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: t.title,
@@ -151,8 +163,9 @@ export const useStore = create<State>((set, get) => ({
       if (repeat === "all" || !auto) n = 0;
       else {
         ytCtl.pause();
+        bgPause();
         keepAlive(false);
-        set({ playing: false });
+        set({ playing: false, streamMode: false });
         return;
       }
     }
@@ -178,6 +191,19 @@ export const useStore = create<State>((set, get) => ({
       else if (queue.length) get().play(queue, 0);
       return;
     }
+    if (get().streamMode) {
+      // no clip for this track: the audio stream is the player
+      if (playing) bgPause();
+      else if (get().streamUrl) {
+        bgPlay(get().streamUrl!, get().time).then((ok) => {
+          if (ok || get().current?.ytId !== current.ytId || !get().streamMode) return;
+          set({ streamMode: false, playing: true }); // the stream is gone too → next track
+          get().onPlayerError();
+        });
+      }
+      set({ playing: !playing });
+      return;
+    }
     bgBless();
     if (playing) {
       ytCtl.pause();
@@ -190,13 +216,14 @@ export const useStore = create<State>((set, get) => ({
   },
 
   seek: (t) => {
-    if (get().bg) bgSeek(t);
+    if (get().bg || get().streamMode) bgSeek(t);
     else ytCtl.seek(t);
     set({ time: t });
   },
 
   setVolume: (v) => {
     ytCtl.setVolume(v);
+    bgVolume(v);
     set({ volume: v });
   },
 
@@ -205,7 +232,7 @@ export const useStore = create<State>((set, get) => ({
 
   toggleLike: async (t) => {
     if (!get().user) {
-      set({ authOpen: true });
+      set({ authOpen: true, pendingLike: t }); // applied as soon as the login goes through
       return;
     }
     const was = !!get().liked[t.ytId];
@@ -263,8 +290,8 @@ export const useStore = create<State>((set, get) => ({
   onPlayerState: (s) => {
     // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
     set({ playerState: s });
-    // in the background the audio stream plays instead — the clip must stay silent
-    if (get().bg) {
+    // in the background / without a clip the audio stream plays instead — the clip must stay silent
+    if (get().bg || get().streamMode) {
       if (s === 1) ytCtl.pause();
       return;
     }
@@ -280,40 +307,78 @@ export const useStore = create<State>((set, get) => ({
   },
 
   onPlayerError: () => {
-    if (get().bg) return; // the clip is not the sound source right now
+    if (get().bg || get().streamMode) return; // the clip is not the sound source right now
     const skipAfterError = () => {
       errorStreak++;
       const { queue } = get();
       if (errorStreak > Math.min(queue.length, 4)) {
-        get().showToast("Не удалось воспроизвести — трек недоступен, и аудиоверсии не нашлось");
+        get().showToast("Не удалось воспроизвести — трек недоступен");
         keepAlive(false);
         set({ playing: false, buffering: false });
         return;
       }
       get().showToast("Этот трек недоступен — переключаю на следующий");
-      setTimeout(() => get().next(false), 500);
+      autoSkip = true;
+      setTimeout(() => {
+        get().next(false);
+        autoSkip = false;
+      }, 500);
     };
     const cur = get().current;
-    // Clip unavailable / not embeddable: don't die — find an audio version and keep
-    // playing the same track with its cover (once per manual play of this track).
-    if (cur && !fallbackTried.has(cur.ytId)) {
-      fallbackTried.add(cur.ytId);
-      get().showToast("Клип недоступен — включаю трек с обложкой");
+    if (!cur) return skipAfterError();
+    // 0) another video of the same song → 1) audio stream with the cover → 2) skip
+    const stage = errorStage.get(cur.ytId) ?? 0;
+    if (stage >= 2) return skipAfterError();
+    errorStage.set(cur.ytId, stage + 1);
+    const stillHere = () => get().current?.ytId === cur.ytId && !get().streamMode && !get().bg;
+
+    if (stage === 0) {
+      get().showToast("Клип недоступен — ищу другую версию");
       (async () => {
         try {
           const qs = new URLSearchParams({ artist: cur.artist, title: cur.title, exclude: cur.ytId });
           const r = await fetch(`/api/fallback?${qs}`);
           const j = r.ok ? await r.json() : null;
-          if (j?.ytId && get().current?.ytId === cur.ytId) {
+          if (j?.ytId && stillHere()) {
             ytCtl.load(j.ytId);
             set({ coverOnly: true, playing: true, buffering: true, ...(j.duration ? { duration: j.duration } : {}) });
             return;
           }
         } catch {}
-        skipAfterError();
+        if (stillHere()) get().onPlayerError();
       })();
       return;
     }
-    skipAfterError();
+
+    get().showToast("Видео нет — включаю аудиоверсию");
+    (async () => {
+      try {
+        const qs = new URLSearchParams({ ytId: cur.ytId, artist: cur.artist, title: cur.title, duration: String(cur.duration || 0) });
+        if (cur.scId) qs.set("scId", cur.scId);
+        const r = await fetch(`/api/audio?${qs}`);
+        const j = r.ok ? await r.json() : null;
+        if (j?.url && stillHere()) {
+          if (j.format === "hls" && !canPlayHls()) return skipAfterError();
+          if (await get().playStream(j.url, get().time)) return;
+        }
+      } catch {}
+      if (stillHere()) skipAfterError();
+    })();
   },
+
+  /** No playable clip: the audio stream plays the track with the cover shown. */
+  playStream: async (url, pos) => {
+    const cur = get().current;
+    const ok = await bgPlay(url, pos ?? get().time);
+    if (!ok) return false;
+    if (get().current?.ytId !== cur?.ytId) {
+      bgPause(); // the listener moved on while the stream was starting
+      return false;
+    }
+    anchorPause();
+    ytCtl.pause();
+    set({ streamMode: true, streamUrl: url, coverOnly: true, playing: true, buffering: false });
+    return true;
+  },
+
 }));

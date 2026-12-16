@@ -22,6 +22,7 @@ type T = { ytId: string; artist: string; title: string; duration: number; scId?:
 type Fail = "no-stream" | "blocked" | null;
 
 const canPlayHls = () => !!document.createElement("audio").canPlayType("application/vnd.apple.mpegurl");
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 
 /**
  * Hybrid player: on screen the YouTube clip plays as usual; when the page is hidden (app
@@ -45,6 +46,8 @@ export default function BackgroundAudio() {
     let errYt = "";
     let errCount = 0;
     let fail: Fail = null; // why the hand-over did not happen (reported when the listener is back)
+    let bgStartT = 0; // where the stream started, to confirm that it really plays
+    let progressed = false;
     let attempted = false; // the hand-over code really ran while hidden (false = the page was frozen)
     let tickN = 0;
     let syncTimer: ReturnType<typeof setTimeout> | undefined;
@@ -84,16 +87,49 @@ export default function BackgroundAudio() {
           note("Браузер не разрешил запустить звук в фоне");
           return;
         }
-        note("Фон работает: играет аудиоверсия из SoundCloud");
         anchorPause(); // the stream is playing now, the silent anchor is no longer needed
         bg = true;
         bgYt = t.ytId;
+        bgStartT = pos;
+        progressed = false;
         errCount = 0;
         fail = null;
         useStore.setState({ bg: true, buffering: false });
       } finally {
         starting = false;
       }
+    }
+
+    /**
+     * iPhone / iPad: the system pauses the clip the moment the page is hidden, so the stream is
+     * started right here, in the same tick as the event. A timer would not survive: the page may
+     * already be frozen by the time it fires.
+     */
+    function handoverNow() {
+      const s = st();
+      if (!s.playing || !s.current || bg || s.streamMode || starting) return false;
+      const t = s.current;
+      const u = url && url.ytId === t.ytId && url.url && Date.now() - url.at < 120_000 ? url.url : null;
+      if (!u) return false; // not looked up yet → the regular path (timer) tries
+      const pos = s.time || ytCtl.time();
+      ytCtl.pause();
+      bgPlay(u, pos).then((ok) => {
+        if (!ok) {
+          fail = "blocked";
+          note("Браузер не разрешил запустить звук в фоне");
+          return;
+        }
+        if (st().current?.ytId !== t.ytId) return; // the listener switched tracks meanwhile
+        anchorPause();
+        bg = true;
+        bgYt = t.ytId;
+        bgStartT = pos;
+        progressed = false;
+        errCount = 0;
+        fail = null;
+        useStore.setState({ bg: true, buffering: false });
+      });
+      return true;
     }
 
     function stopBg(resume: boolean) {
@@ -118,23 +154,39 @@ export default function BackgroundAudio() {
 
     /** The stream link died or the stream stalled: ask for a fresh link and continue from the same place. */
     function recover() {
-      if (!bg || starting) return;
+      const s = st();
+      if (starting || !(bg || s.streamMode)) return;
       const pos = bgTime() || Math.max(0, lastT); // a dead source reports 0 — fall back to the last heard position
-      const t = st().current;
+      const t = s.current;
       if (t && errYt !== t.ytId) {
         errYt = t.ytId;
         errCount = 0;
       }
       if (!t || ++errCount > 2) {
-        stopBg(false);
+        if (bg) stopBg(false);
+        else bgPause();
         useStore.setState({ playing: false });
         return;
       }
       url = null;
-      bg = false;
-      bgYt = "";
-      useStore.setState({ bg: false });
-      if (document.hidden && st().playing) startBg(t, pos);
+      if (bg) {
+        bg = false;
+        bgYt = "";
+        useStore.setState({ bg: false });
+        if (document.hidden && st().playing) startBg(t, pos);
+        return;
+      }
+      // stream mode (no clip for this track): fresh link, same place
+      (async () => {
+        const u = await resolve(t);
+        const now = st();
+        if (now.current?.ytId !== t.ytId || !now.streamMode) return;
+        if (u && (await bgPlay(u, pos))) useStore.setState({ streamUrl: u, playing: true });
+        else {
+          bgPause();
+          useStore.setState({ playing: false });
+        }
+      })();
     }
 
     /** The clip was resumed without a tap — if the browser refuses, show it as paused. */
@@ -153,6 +205,10 @@ export default function BackgroundAudio() {
       syncTimer = setTimeout(() => {
         if (hidden !== document.hidden) return; // visibility flipped meanwhile — that event runs its own sync
         const s = st();
+        if (s.streamMode) {
+          wasPlaying = false; // the stream is already the sound source — nothing to hand over
+          return;
+        }
         if (document.hidden) {
           attempted = true;
           if (!s.playing || !s.current) {
@@ -185,8 +241,17 @@ export default function BackgroundAudio() {
 
     const onVis = () => {
       if (document.hidden) {
-        wasPlaying = st().playing;
-        attempted = false;
+        const s = st();
+        wasPlaying = s.playing;
+        if (s.streamMode && s.playing) {
+          // no clip for this track: the stream simply keeps playing — confirm it from its progress
+          bgStartT = bgTime();
+          progressed = false;
+          return;
+        }
+        attempted = true;
+        if (isIOS() && handoverNow()) return;
+        attempted = false; // the hand-over runs from a timer — if the page freezes first, we say so
       }
       sync();
     };
@@ -203,10 +268,13 @@ export default function BackgroundAudio() {
 
     // progress while the stream carries the music (lock screen, Media Session)
     const tick = setInterval(() => {
-      if (!bg || starting || st().current?.ytId !== bgYt) return; // not while a new track waits for its stream
+      const s = st();
+      if (!(bg || s.streamMode) || starting) return;
+      if (bg && s.current?.ytId !== bgYt) return; // not while a new track waits for its stream
       if (bgPaused() && !bgEnded()) {
         // the system interrupted the sound (call, Siri, another app took the audio) → show it as paused
-        stopBg(false);
+        if (bg) stopBg(false);
+        else bgPause();
         keepAlive(false);
         useStore.setState({ playing: false });
         return;
@@ -216,6 +284,11 @@ export default function BackgroundAudio() {
       if (Math.abs(t - lastT) > 0.05) {
         lastT = t;
         lastAt = now;
+        // the stream really plays (not just "started"): only now say so
+        if ((bg || s.streamMode) && !progressed && t - bgStartT > 1) {
+          progressed = true;
+          note("Фон работает: играет аудиоверсия из SoundCloud");
+        }
       } else if (now - lastAt > 8000 && !bgEnded()) {
         lastAt = now;
         recover(); // the stream stalled (expired link, lost network) → fresh link, same place
@@ -238,9 +311,9 @@ export default function BackgroundAudio() {
     }, 100_000);
 
     onBgEnded(() => {
-      if (!bg) return;
       const s = st();
-      if (s.repeat === "one" && url?.url) bgPlay(url.url, 0);
+      if (!bg && !s.streamMode) return;
+      if (s.repeat === "one" && (url?.url || s.streamUrl)) bgPlay((url?.url || s.streamUrl)!, 0);
       else s.next(true);
     });
     onBgError(recover);

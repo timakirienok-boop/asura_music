@@ -140,6 +140,11 @@ export function bgPlay(url: string, pos: number): Promise<boolean> {
   return m.play().then(() => true).catch(() => false);
 }
 
+export function bgVolume(v: number) {
+  const m = music();
+  if (m) m.volume = Math.min(1, Math.max(0, v / 100));
+}
+
 /** Stops the stream and returns the position it stopped at. */
 export function bgPause(): number {
   const m = music();
@@ -148,6 +153,9 @@ export function bgPause(): number {
   m.pause();
   return pos;
 }
+
+/** Safari / iOS play HLS natively; other browsers only MP3. */
+export const canPlayHls = () => !!document.createElement("audio").canPlayType("application/vnd.apple.mpegurl");
 
 export const bgTime = () => music()?.currentTime ?? 0;
 export const bgPaused = () => music()?.paused ?? true;

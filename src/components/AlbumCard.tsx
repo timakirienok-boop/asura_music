@@ -9,6 +9,7 @@ import { NoteI } from "./icons";
 export default function AlbumCard() {
   const current = useStore((s) => s.current);
   const coverOnly = useStore((s) => s.coverOnly);
+  const streamMode = useStore((s) => s.streamMode);
   const playing = useStore((s) => s.playing);
   const wrap = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -78,7 +79,11 @@ export default function AlbumCard() {
           <div className="px-1 pb-1 pt-2.5">
             <div className="truncate text-[13px] font-semibold leading-tight">{current ? current.title : "Ничего не играет"}</div>
             <div className="mt-0.5 truncate text-[11px] text-white/65">{current ? `${current.album ? current.album + " · " : ""}${current.artist}` : "Выберите трек в поиске"}</div>
-            {current && coverOnly && <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">Клипа нет — играет с обложкой</div>}
+            {current && streamMode ? (
+              <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">Видео недоступно — играет аудио</div>
+            ) : (
+              current && coverOnly && <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">Клипа нет — играет с обложкой</div>
+            )}
             {current && <div className="mt-1 text-[10px] tabular-nums text-white/45">♪ {tempoFor(current)} BPM</div>}
           </div>
         </div>

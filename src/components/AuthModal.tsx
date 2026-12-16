@@ -24,7 +24,7 @@ export default function AuthModal() {
   const body = useRef<HTMLDivElement>(null);
   const cells = useRef<(HTMLInputElement | null)[]>([]);
 
-  const close = () => useStore.setState({ authOpen: false });
+  const close = () => useStore.setState({ authOpen: false, pendingLike: null });
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -73,7 +73,9 @@ export default function AuthModal() {
   };
 
   const finish = async (user: { id: number; email: string; name: string }) => {
-    useStore.setState({ user, authOpen: false });
+    const pending = useStore.getState().pendingLike; // the heart was tapped before the login
+    useStore.setState({ user, authOpen: false, pendingLike: null });
+    if (pending) useStore.getState().toggleLike(pending);
     try {
       const j = await (await fetch("/api/bootstrap")).json();
       useStore.setState({ liked: Object.fromEntries((j.likedYt as string[]).map((y) => [y, true])), playlists: j.playlists });
