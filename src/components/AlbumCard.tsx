@@ -4,12 +4,13 @@ import gsap from "gsap";
 import { useStore } from "@/lib/store";
 import { tempoFor } from "@/lib/tempo";
 import { Cover } from "./ui";
-import { NoteI } from "./icons";
+import { BrandIcon, NoteI } from "./icons";
 
 export default function AlbumCard() {
   const current = useStore((s) => s.current);
   const coverOnly = useStore((s) => s.coverOnly);
   const streamMode = useStore((s) => s.streamMode);
+  const streamKind = useStore((s) => s.streamKind);
   const playing = useStore((s) => s.playing);
   const wrap = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -80,7 +81,10 @@ export default function AlbumCard() {
             <div className="truncate text-[13px] font-semibold leading-tight">{current ? current.title : "Ничего не играет"}</div>
             <div className="mt-0.5 truncate text-[11px] text-white/65">{current ? `${current.album ? current.album + " · " : ""}${current.artist}` : "Выберите трек в поиске"}</div>
             {current && streamMode ? (
-              <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">Видео недоступно — играет аудио</div>
+              <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">
+                {streamKind === "sc" && <BrandIcon id="soundcloud" size={14} />}
+                {streamKind === "sc" ? "Видео недоступно — играет SoundCloud" : "Видео недоступно — играет аудио"}
+              </div>
             ) : (
               current && coverOnly && <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">Клипа нет — играет с обложкой</div>
             )}

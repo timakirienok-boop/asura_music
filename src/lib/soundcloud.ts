@@ -4,8 +4,8 @@
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
-export type ScTrack = { id: number; title: string; user: string; duration: number }; // seconds
-export type ScStreams = { progressive?: string; hls?: string; duration: number };
+export type ScTrack = { id: number; title: string; user: string; duration: number; url: string }; // seconds; url = track page
+export type ScStreams = { progressive?: string; hls?: string; duration: number; permalink: string };
 
 let client: { id: string; at: number } | null = null;
 
@@ -52,7 +52,7 @@ export async function scSearch(query: string, limit = 10): Promise<ScTrack[]> {
   const j = await api(`/search/tracks?q=${encodeURIComponent(query)}&limit=${limit}`);
   return ((j?.collection ?? []) as any[])
     .filter((t) => t?.id && t.policy !== "BLOCK" && t.streamable !== false && t.public !== false)
-    .map((t) => ({ id: t.id, title: String(t.title ?? ""), user: String(t.user?.username ?? ""), duration: Math.round((t.duration ?? 0) / 1000) }));
+    .map((t) => ({ id: t.id, title: String(t.title ?? ""), user: String(t.user?.username ?? ""), duration: Math.round((t.duration ?? 0) / 1000), url: String(t.permalink_url ?? "") }));
 }
 
 /**
@@ -70,7 +70,7 @@ export async function scStreams(trackId: number): Promise<ScStreams | null> {
   const progressive = pick("progressive", /mpeg/);
   const hls = pick("hls", /mp4/);
   if (!progressive && !hls) return null;
-  return { progressive: progressive?.url, hls: hls?.url, duration: Math.round((t.duration ?? 0) / 1000) };
+  return { progressive: progressive?.url, hls: hls?.url, duration: Math.round((t.duration ?? 0) / 1000), permalink: String(t.permalink_url ?? "") };
 }
 
 /** Turns a transcoding endpoint into a short-lived stream URL. */

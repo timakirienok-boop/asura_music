@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import { ytCtl } from "./ytplayer";
 import { anchorPause, bgBless, bgPause, bgPlay, bgSeek, bgVolume, canPlayHls, keepAlive } from "./keepalive";
+import { scPause, scPlay, scSeek, scSetVolume, scStop } from "./scwidget";
 import type { Artist, Playlist, Track, User } from "./types";
 
 export type Repeat = "off" | "all" | "one";
@@ -28,8 +29,10 @@ type State = {
   coverOnly: boolean;
   /** true = the page is hidden and the <audio> stream carries the music (hybrid player, see lib/bgaudio.tsx) */
   bg: boolean;
-  /** true = no playable clip for this track: the <audio> stream plays with the cover shown */
+  /** true = no playable clip for this track: an audio source plays with the cover shown */
   streamMode: boolean;
+  /** which source plays in stream mode: our <audio> element or the official SoundCloud embed */
+  streamKind: "audio" | "sc";
   streamUrl: string | null;
   /** like tapped while logged out — applied right after the login */
   pendingLike: Track | null;
@@ -73,6 +76,7 @@ type State = {
   onPlayerState: (s: number) => void;
   onPlayerError: () => void;
   playStream: (url: string, pos?: number) => Promise<boolean>;
+  playSc: (trackUrl: string, pos?: number) => Promise<boolean>;
   refreshLikes: () => Promise<void>;
 };
 
@@ -99,6 +103,7 @@ export const useStore = create<State>((set, get) => ({
   coverOnly: false,
   bg: false,
   streamMode: false,
+  streamKind: "audio",
   streamUrl: null,
   pendingLike: null,
   playerState: -1,
@@ -136,10 +141,11 @@ export const useStore = create<State>((set, get) => ({
     errorStage.delete(t.ytId); // a fresh manual play starts the fallback chain from the top
     altQueue = [];
     bgPause(); // a stream that carried the previous track stops here
+    scStop();
     ytCtl.load(t.ytId);
     keepAlive(true); // inside the click: keeps the audio session alive in the background
     bgBless(); // …and lets the background-music element play later without a tap (iOS)
-    set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), streamMode: false, streamUrl: null, playing: true, buffering: true, time: 0, duration: t.duration, bgNote: null });
+    set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), streamMode: false, streamKind: "audio", streamUrl: null, playing: true, buffering: true, time: 0, duration: t.duration, bgNote: null });
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: t.title,
@@ -167,6 +173,7 @@ export const useStore = create<State>((set, get) => ({
       else {
         ytCtl.pause();
         bgPause();
+        scStop();
         keepAlive(false);
         set({ playing: false, streamMode: false });
         return;
@@ -195,11 +202,15 @@ export const useStore = create<State>((set, get) => ({
       return;
     }
     if (get().streamMode) {
-      // no clip for this track: the audio stream is the player
-      if (playing) bgPause();
-      else if (get().streamUrl) {
-        bgPlay(get().streamUrl!, get().time).then((ok) => {
+      // no clip for this track: the stream (our <audio> or the SoundCloud embed) is the player
+      const sc = get().streamKind === "sc";
+      if (playing) {
+        if (sc) scPause();
+        else bgPause();
+      } else if (get().streamUrl) {
+        (sc ? scPlay(get().streamUrl!, get().time) : bgPlay(get().streamUrl!, get().time)).then((ok) => {
           if (ok || get().current?.ytId !== current.ytId || !get().streamMode) return;
+          if (sc) scStop();
           set({ streamMode: false, playing: true }); // the stream is gone too → next track
           get().onPlayerError();
         });
@@ -219,7 +230,8 @@ export const useStore = create<State>((set, get) => ({
   },
 
   seek: (t) => {
-    if (get().bg || get().streamMode) bgSeek(t);
+    if (get().streamMode && get().streamKind === "sc") scSeek(t);
+    else if (get().bg || get().streamMode) bgSeek(t);
     else ytCtl.seek(t);
     set({ time: t });
   },
@@ -227,6 +239,7 @@ export const useStore = create<State>((set, get) => ({
   setVolume: (v) => {
     ytCtl.setVolume(v);
     bgVolume(v);
+    if (get().streamMode && get().streamKind === "sc") scSetVolume(v);
     set({ volume: v });
   },
 
@@ -360,16 +373,19 @@ export const useStore = create<State>((set, get) => ({
     }
 
     errorStage.set(cur.ytId, 2);
-    get().showToast("Видео нет — включаю аудиоверсию");
+    get().showToast("Видео нет — ищу аудиоверсию");
     (async () => {
       try {
         const qs = new URLSearchParams({ ytId: cur.ytId, artist: cur.artist, title: cur.title, duration: String(cur.duration || 0) });
         if (cur.scId) qs.set("scId", cur.scId);
         const r = await fetch(`/api/audio?${qs}`);
         const j = r.ok ? await r.json() : null;
-        if (j?.url && stillHere()) {
-          if (j.format === "hls" && !canPlayHls()) return skipAfterError();
+        if (j?.url && stillHere() && !(j.format === "hls" && !canPlayHls())) {
           if (await get().playStream(j.url, get().time)) return;
+        }
+        // no plain stream (or it did not start): the official SoundCloud embed plays it anyway
+        if (j?.scUrl && stillHere()) {
+          if (await get().playSc(j.scUrl, get().time)) return;
         }
       } catch {}
       if (stillHere()) skipAfterError();
@@ -387,7 +403,22 @@ export const useStore = create<State>((set, get) => ({
     }
     anchorPause();
     ytCtl.pause();
-    set({ streamMode: true, streamUrl: url, coverOnly: true, playing: true, buffering: false });
+    set({ streamMode: true, streamKind: "audio", streamUrl: url, coverOnly: true, playing: true, buffering: false });
+    return true;
+  },
+
+  /** No playable clip and no plain stream: the official SoundCloud embed plays the track with the cover shown. */
+  playSc: async (trackUrl, pos) => {
+    const cur = get().current;
+    const ok = await scPlay(trackUrl, pos ?? get().time);
+    if (!ok) return false;
+    if (get().current?.ytId !== cur?.ytId) {
+      scStop(); // the listener moved on while the embed was loading
+      return false;
+    }
+    ytCtl.pause();
+    keepAlive(true); // the silent anchor keeps the page alive while the embed plays
+    set({ streamMode: true, streamKind: "sc", streamUrl: trackUrl, coverOnly: true, playing: true, buffering: false });
     return true;
   },
 

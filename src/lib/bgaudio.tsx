@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { useStore } from "./store";
+import { onScEnded, onScError, scDuration, scPlay, scStop, scTime } from "./scwidget";
 import { ytCtl } from "./ytplayer";
 import {
   anchorPause,
@@ -270,6 +271,12 @@ export default function BackgroundAudio() {
     const tick = setInterval(() => {
       const s = st();
       if (!(bg || s.streamMode) || starting) return;
+      if (s.streamMode && s.streamKind === "sc") {
+        // the official SoundCloud embed: only its progress is mirrored (its own events report end / errors)
+        const d = scDuration();
+        useStore.setState({ time: scTime(), ...(d > 5 ? { duration: d } : {}) });
+        return;
+      }
       if (bg && s.current?.ytId !== bgYt) return; // not while a new track waits for its stream
       if (bgPaused() && !bgEnded()) {
         // the system interrupted the sound (call, Siri, another app took the audio) → show it as paused
@@ -317,6 +324,19 @@ export default function BackgroundAudio() {
       else s.next(true);
     });
     onBgError(recover);
+    onScEnded(() => {
+      const s = st();
+      if (!s.streamMode || s.streamKind !== "sc") return;
+      if (s.repeat === "one" && s.streamUrl) scPlay(s.streamUrl, 0);
+      else s.next(true);
+    });
+    onScError(() => {
+      const s = st();
+      if (!s.streamMode || s.streamKind !== "sc") return;
+      scStop();
+      useStore.setState({ streamMode: false, streamUrl: null, playing: true });
+      useStore.getState().onPlayerError(); // nothing left for this track → next
+    });
 
     return () => {
       clearTimeout(syncTimer);
@@ -326,6 +346,8 @@ export default function BackgroundAudio() {
       document.removeEventListener("visibilitychange", onVis);
       onBgEnded(() => {});
       onBgError(() => {});
+      onScEnded(() => {});
+      onScError(() => {});
       unmount();
     };
   }, []);

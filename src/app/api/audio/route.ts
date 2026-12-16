@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
-import { scRank, scSearch, scStreamUrl, scStreams, type ScTrack } from "@/lib/soundcloud";
+import { scRank, scSearch, scStreamUrl, scStreams, type ScStreams } from "@/lib/soundcloud";
 
 export const dynamic = "force-dynamic";
 
-type Found = { url: string; format: "mp3" | "hls"; duration: number };
+type Found = { url: string; format: "mp3" | "hls"; duration: number; scUrl: string };
 
 // SoundCloud stream links are short-lived (cached for 2.5 min, per server instance);
 // which SoundCloud track a catalogue track maps to is remembered for an hour.
@@ -12,10 +12,9 @@ const trackCache = new Map<string, { id: number | null; at: number }>();
 const URL_TTL = 150_000;
 const TRACK_TTL = 3_600_000;
 
-async function streamFor(id: number): Promise<Found | null> {
-  const s = await scStreams(id);
+/** Plain streams of a SoundCloud track: MP3 (every browser) or AAC over HLS (Safari / iOS). */
+async function plainOf(s: ScStreams | null): Promise<Omit<Found, "scUrl"> | null> {
   if (!s) return null;
-  // plain MP3 plays in every browser; AAC over HLS is native in Safari / iOS only
   if (s.progressive) {
     const url = await scStreamUrl(s.progressive);
     if (url) return { url, format: "mp3", duration: s.duration };
@@ -26,20 +25,24 @@ async function streamFor(id: number): Promise<Found | null> {
   }
   return null;
 }
+const streamFor = async (id: number) => plainOf(await scStreams(id));
 
 function remember(ytId: string, found: Found | null, trackId: number | null) {
   urlCache.set(ytId, { found, at: Date.now() });
   if (trackId !== null || !trackCache.has(ytId)) trackCache.set(ytId, { id: trackId, at: Date.now() });
   if (urlCache.size > 500) urlCache.delete(urlCache.keys().next().value!);
   if (trackCache.size > 1000) trackCache.delete(trackCache.keys().next().value!);
-  return Response.json(found ? { url: found.url, format: found.format, duration: found.duration } : { url: null, format: null, duration: 0 });
+  return Response.json(found ?? { url: null, format: null, duration: 0, scUrl: null });
 }
 
 /**
- * Background audio for the hybrid player: returns a direct audio stream for the track.
- * 1) the original SoundCloud track when the track was imported from SoundCloud (scId);
- * 2) otherwise a search on SoundCloud — official uploads are often DRM-protected, so the
- *    first few candidates are tried in turn until one has a playable stream.
+ * Audio sources for a track whose clip cannot play:
+ *  - url + format: a plain stream (played through <audio>, also in the background);
+ *  - scUrl: the track's page on SoundCloud — the official embed plays it even when the audio
+ *    is DRM-protected, which no plain stream can.
+ * The original SoundCloud track is used when the track was imported from there (scId);
+ * otherwise SoundCloud is searched (official uploads are often DRM-protected, so the first
+ * few candidates are tried in turn until one has a plain stream).
  * GET /api/audio?ytId=…&artist=…&title=…&duration=…[&scId=…]
  */
 export async function GET(req: NextRequest) {
@@ -49,24 +52,27 @@ export async function GET(req: NextRequest) {
   const title = (p.get("title") ?? "").trim().slice(0, 200);
   const duration = Number(p.get("duration") ?? 0) || 0;
   const scId = (p.get("scId") ?? "").trim();
-  if (!title) return Response.json({ url: null, error: "bad request" }, { status: 400 });
+  if (!title) return Response.json({ url: null, scUrl: null, error: "bad request" }, { status: 400 });
 
   const hit = urlCache.get(ytId);
-  if (hit && Date.now() - hit.at < URL_TTL) return Response.json(hit.found ? { ...hit.found, cached: true } : { url: null, cached: true });
+  if (hit && Date.now() - hit.at < URL_TTL) return Response.json(hit.found ? { ...hit.found, cached: true } : { url: null, scUrl: null, cached: true });
 
   try {
     if (/^\d{1,12}$/.test(scId)) {
-      const direct = await streamFor(Number(scId));
-      if (direct) return remember(ytId, direct, Number(scId));
+      const s = await scStreams(Number(scId));
+      const direct = await plainOf(s);
+      if (direct) return remember(ytId, { ...direct, scUrl: s?.permalink || "" }, Number(scId));
+      if (s?.permalink) return remember(ytId, { url: "", format: "mp3", duration: s.duration, scUrl: s.permalink }, Number(scId));
     }
     const known = trackCache.get(ytId);
     if (known && known.id && Date.now() - known.at < TRACK_TTL) {
-      const again = await streamFor(known.id);
-      if (again) return remember(ytId, again, known.id);
+      const s = await scStreams(known.id);
+      const again = await plainOf(s);
+      if (again) return remember(ytId, { ...again, scUrl: s?.permalink || "" }, known.id);
     }
     const clean = title.replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\s+/g, " ").trim() || title;
     const seen = new Set<number>();
-    const ranked: ScTrack[] = [];
+    const ranked = [];
     for (const q of [`${artist} ${clean}`, `${clean} ${artist}`]) {
       for (const c of scRank(await scSearch(q, 12), artist, clean, duration)) {
         if (!seen.has(c.id)) {
@@ -75,13 +81,18 @@ export async function GET(req: NextRequest) {
         }
       }
     }
+    // the best match (official first) — the embed plays it even when its audio is DRM-protected
+    let best: { id: number; url: string; duration: number } | null = null;
     for (const c of ranked.slice(0, 5)) {
-      const found = await streamFor(c.id);
-      if (found) return remember(ytId, found, c.id);
+      if (!best && c.url) best = { id: c.id, url: c.url, duration: c.duration };
+      const plain = await streamFor(c.id);
+      if (plain) return remember(ytId, { ...plain, scUrl: best?.url || c.url }, c.id);
     }
+    // nothing plain, but the song is on SoundCloud → the official embed can play it
+    if (best) return remember(ytId, { url: "", format: "mp3", duration: best.duration, scUrl: best.url }, best.id);
     return remember(ytId, null, null);
   } catch (e) {
     console.error("[audio] lookup failed", e);
-    return Response.json({ url: null }, { status: 502 });
+    return Response.json({ url: null, scUrl: null }, { status: 502 });
   }
 }

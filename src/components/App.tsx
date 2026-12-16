@@ -15,6 +15,7 @@ import PlayerBar from "./PlayerBar";
 import SourceMenu from "./SourceMenu";
 import ProfilePanel from "./ProfilePanel";
 import LyricsPanel from "./LyricsPanel";
+import ScHost from "./ScHost";
 import SearchPanel from "./SearchPanel";
 import HomePanel from "./HomePanel";
 import ImportPanel from "./ImportPanel";
@@ -243,6 +244,7 @@ export default function App() {
       <SourceMenu />
       <ProfilePanel />
       <LyricsPanel />
+      <ScHost />
       <PlayerBar />
       <AuthModal />
       <Toast />
