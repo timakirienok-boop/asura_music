@@ -11,6 +11,7 @@ const PLATFORMS = [
   { id: "soundcloud", name: "SoundCloud", hint: "https://soundcloud.com/artist/sets/…" },
   { id: "youtube", name: "YouTube Music", hint: "https://music.youtube.com/playlist?list=…" },
   { id: "apple", name: "Apple Music", hint: "https://music.apple.com/…/playlist/…" },
+  { id: "yandex", name: "Яндекс Музыка", hint: "https://music.yandex.ru/album/…/track/…" },
   { id: "auto", name: "Авто", hint: "Вставьте любую ссылку на трек, альбом или плейлист" },
 ];
 
@@ -30,7 +31,7 @@ export default function ImportPanel() {
   const bar = useRef<HTMLDivElement>(null);
   const log = useRef<HTMLDivElement>(null);
 
-  const cur = PLATFORMS.find((p) => p.id === platform) ?? PLATFORMS[4];
+  const cur = PLATFORMS.find((p) => p.id === platform) ?? PLATFORMS[PLATFORMS.length - 1];
 
   useEffect(() => {
     if (!bar.current) return;

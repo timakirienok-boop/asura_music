@@ -161,6 +161,19 @@ export const LogoutI = mk(
     <path d="m16 17 5-5-5-5M21 12H9" />
   </g>,
 );
+export const WaveI = mk(
+  <g {...stroke}>
+    <path d="M2 12h2l2-7 3 14 3-11 3 7 3-4h4" />
+  </g>,
+);
+export const SlidersI = mk(
+  <g {...stroke}>
+    <path d="M4 6h16M4 12h16M4 18h16" />
+    <circle cx="9" cy="6" r="2" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="12" r="2" fill="currentColor" stroke="none" />
+    <circle cx="7" cy="18" r="2" fill="currentColor" stroke="none" />
+  </g>,
+);
 
 /* ---------- brand badges ---------- */
 export function BrandIcon({ id, size = 26 }: { id: string; size?: number }) {
@@ -205,6 +218,15 @@ export function BrandIcon({ id, size = 26 }: { id: string; size?: number }) {
         "linear-gradient(135deg,#ff5f7e,#fa233b)",
         <svg width={s} height={s} viewBox="0 0 24 24" fill="#fff">
           <path d="M9 17.5V7.2l9-1.8v10.2" stroke="#fff" strokeWidth="1.9" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="7.2" cy="17.6" r="2.2" />
+          <circle cx="16.2" cy="15.8" r="2.2" />
+        </svg>,
+      );
+    case "yandex":
+      return wrap(
+        "linear-gradient(135deg,#ffe66d,#f5c400)",
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="#171717">
+          <path d="M9 17.5V7.2l9-1.8v10.2" stroke="#171717" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           <circle cx="7.2" cy="17.6" r="2.2" />
           <circle cx="16.2" cy="15.8" r="2.2" />
         </svg>,

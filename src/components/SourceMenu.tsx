@@ -8,6 +8,7 @@ const ITEMS = [
   { id: "spotify", name: "Spotify" },
   { id: "youtube", name: "YouTube Music", current: true },
   { id: "soundcloud", name: "SoundCloud" },
+  { id: "yandex", name: "Яндекс Музыка" },
 ];
 
 export default function SourceMenu() {

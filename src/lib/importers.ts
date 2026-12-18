@@ -1,8 +1,9 @@
 import { fetchYouTubePlaylist, isEmbeddable, searchYouTube, ytThumb, type YTResult } from "./youtube";
+import { isYandexHost, readYandexSource } from "./yandex";
 
 export type Meta = { title: string; artist: string; ytId?: string; duration?: number; cover?: string; album?: string; scId?: string };
 export type SourceData = {
-  platform: "spotify" | "soundcloud" | "youtube" | "apple";
+  platform: "spotify" | "soundcloud" | "youtube" | "apple" | "yandex";
   name: string;
   cover: string;
   items: Meta[];
@@ -206,7 +207,8 @@ export async function readSource(rawUrl: string): Promise<SourceData> {
   if (host === "youtube.com" || host === "music.youtube.com" || host === "youtu.be") return readYouTube(u);
   if (host === "soundcloud.com" || host === "on.soundcloud.com") return readSoundCloud(u.toString());
   if (host === "music.apple.com") return readApple(u.toString());
-  throw new Error("Поддерживаются Spotify, SoundCloud, YouTube / YouTube Music и Apple Music");
+  if (isYandexHost(host)) return readYandexSource(u.toString());
+  throw new Error("Поддерживаются Spotify, SoundCloud, YouTube / YouTube Music, Apple Music и Яндекс Музыка");
 }
 
 async function deezerMeta(artist: string, title: string) {

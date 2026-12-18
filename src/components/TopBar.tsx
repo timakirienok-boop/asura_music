@@ -1,11 +1,12 @@
 "use client";
 import { useStore } from "@/lib/store";
-import { LyricsI, UserI } from "./icons";
+import { LyricsI, SlidersI, UserI } from "./icons";
 
 export default function TopBar() {
   const user = useStore((s) => s.user);
   const profileOpen = useStore((s) => s.profileOpen);
   const lyricsOpen = useStore((s) => s.lyricsOpen);
+  const panel = useStore((s) => s.panel);
   const setLyrics = useStore((s) => s.setLyrics);
 
   // z-[29]: above the panel backdrop (z-28) so the profile / login buttons stay clickable while a panel is open
@@ -36,6 +37,15 @@ export default function TopBar() {
             onClick={() => setLyrics(!lyricsOpen)}
           >
             <LyricsI size={18} />
+          </button>
+        </span>
+        <span className="show-xs">
+          <button
+            aria-label="Эквалайзер"
+            className={`glass hit grid h-10 w-10 place-items-center rounded-full ${panel === "equalizer" ? "text-[var(--accent)]" : "text-white/85"}`}
+            onClick={() => useStore.getState().setPanel("equalizer")}
+          >
+            <SlidersI size={18} />
           </button>
         </span>
         {user ? (

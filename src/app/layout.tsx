@@ -8,7 +8,7 @@ const outfit = Outfit({ subsets: ["latin"], weight: ["100", "200", "300", "600",
 
 export const metadata: Metadata = {
   title: "AURA — медиаплеер",
-  description: "Полные треки, клипы вместо обложек, импорт из Spotify и SoundCloud.",
+  description: "Полные треки, клипы, импорт из Spotify, SoundCloud и Яндекс Музыки, моя волна и эквалайзер.",
 };
 
 export const viewport: Viewport = {

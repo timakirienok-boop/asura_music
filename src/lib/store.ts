@@ -3,15 +3,17 @@ import { create } from "zustand";
 import { ytCtl } from "./ytplayer";
 import { anchorPause, bgBless, bgPause, bgPlay, bgSeek, bgVolume, canPlayHls, keepAlive } from "./keepalive";
 import { scPause, scPlay, scSeek, scSetVolume, scStop } from "./scwidget";
+import { makeWave } from "./wave";
 import type { Artist, Playlist, Track, User } from "./types";
 
 export type Repeat = "off" | "all" | "one";
-export type Panel = null | "home" | "search" | "import";
+export type Panel = null | "home" | "search" | "import" | "equalizer";
 export type HomeView =
   | { kind: "browse" }
   | { kind: "artist"; slug: string }
   | { kind: "likes" }
   | { kind: "playlists" }
+  | { kind: "wave" }
   | { kind: "playlist"; id: number };
 
 type State = {
@@ -45,6 +47,8 @@ type State = {
   volume: number;
   shuffle: boolean;
   repeat: Repeat;
+  /** true while the queue is a personalized, endlessly extending "My wave" feed */
+  waveActive: boolean;
 
   panel: Panel;
   homeView: HomeView;
@@ -60,7 +64,9 @@ type State = {
   toast: string | null;
 
   setBoot: (d: { user: User | null; artists: Artist[]; tracks: Track[]; likedYt: string[]; playlists: Playlist[] }) => void;
-  play: (list: Track[], i: number) => void;
+  play: (list: Track[], i: number, keepWave?: boolean) => void;
+  startWave: () => void;
+  stopWave: () => void;
   next: (auto?: boolean) => void;
   prev: () => void;
   toggle: () => void;
@@ -114,6 +120,7 @@ export const useStore = create<State>((set, get) => ({
   volume: 80,
   shuffle: false,
   repeat: "off",
+  waveActive: false,
 
   panel: null,
   homeView: { kind: "browse" },
@@ -134,7 +141,7 @@ export const useStore = create<State>((set, get) => ({
       playlists: d.playlists,
     }),
 
-  play: (list, i) => {
+  play: (list, i, keepWave = false) => {
     const t = list[i];
     if (!t) return;
     if (!autoSkip) errorStreak = 0;
@@ -145,7 +152,7 @@ export const useStore = create<State>((set, get) => ({
     ytCtl.load(t.ytId);
     keepAlive(true); // inside the click: keeps the audio session alive in the background
     bgBless(); // …and lets the background-music element play later without a tap (iOS)
-    set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), streamMode: false, streamKind: "audio", streamUrl: null, playing: true, buffering: true, time: 0, duration: t.duration, bgNote: null });
+    set({ queue: list, index: i, current: t, coverOnly: !(t.hasClip ?? true), streamMode: false, streamKind: "audio", streamUrl: null, playing: true, buffering: true, time: 0, duration: t.duration, bgNote: null, waveActive: keepWave ? get().waveActive : false });
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: t.title,
@@ -156,20 +163,56 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  next: (auto) => {
-    const { queue, index, repeat, shuffle } = get();
-    if (!queue.length) return;
-    if (auto && repeat === "one") {
-      ytCtl.seek(0);
-      ytCtl.play();
+  startWave: () => {
+    const s = get();
+    if (!s.catalog.length) {
+      s.showToast("Каталог пуст — добавьте музыку и попробуйте снова");
       return;
     }
+    const liked = s.likedTracks.length ? s.likedTracks : s.catalog.filter((t) => s.liked[t.ytId]);
+    const list = makeWave(s.catalog, liked, s.current, s.artists, 36);
+    if (!list.length) return;
+    s.play(list, 0);
+    set({ waveActive: true, shuffle: false });
+    s.showToast("Моя волна запущена — рекомендации подобраны под ваши лайки");
+  },
+
+  stopWave: () => {
+    set({ waveActive: false });
+    get().showToast("Волна остановлена — текущий трек продолжает играть");
+  },
+
+  next: (auto) => {
+    const { queue, index, repeat, shuffle, waveActive } = get();
+    if (!queue.length) return;
+    if (auto && repeat === "one") {
+      if (get().streamMode || get().bg) get().seek(0);
+      else {
+        ytCtl.seek(0);
+        ytCtl.play();
+      }
+      return;
+    }
+
+    let activeQueue = queue;
+    // Yandex-style wave: add another personalized batch before the listener reaches the end.
+    if (waveActive && auto && index >= queue.length - 4) {
+      const existing = new Set(queue.map((t) => t.ytId));
+      const currentState = get();
+      const liked = currentState.likedTracks.length ? currentState.likedTracks : currentState.catalog.filter((t) => currentState.liked[t.ytId]);
+      const extra = makeWave(currentState.catalog, liked, currentState.current, currentState.artists, 36).filter((t) => !existing.has(t.ytId));
+      if (extra.length) {
+        activeQueue = [...queue, ...extra];
+        set({ queue: activeQueue });
+      }
+    }
+
     let n = index + 1;
-    if (shuffle && queue.length > 1) {
-      do n = Math.floor(Math.random() * queue.length);
+    if (shuffle && activeQueue.length > 1) {
+      do n = Math.floor(Math.random() * activeQueue.length);
       while (n === index);
-    } else if (n >= queue.length) {
-      if (repeat === "all" || !auto) n = 0;
+    } else if (n >= activeQueue.length) {
+      if (waveActive || repeat === "all" || !auto) n = 0;
       else {
         ytCtl.pause();
         bgPause();
@@ -179,18 +222,19 @@ export const useStore = create<State>((set, get) => ({
         return;
       }
     }
-    get().play(queue, n);
+    get().play(activeQueue, n, waveActive);
   },
 
   prev: () => {
-    const { queue, index, time } = get();
+    const { queue, index, time, waveActive } = get();
     if (!queue.length) return;
     if (time > 3) {
-      ytCtl.seek(0);
+      if (get().streamMode || get().bg) get().seek(0);
+      else ytCtl.seek(0);
       set({ time: 0 });
       return;
     }
-    get().play(queue, (index - 1 + queue.length) % queue.length);
+    get().play(queue, (index - 1 + queue.length) % queue.length, waveActive);
   },
 
   toggle: () => {

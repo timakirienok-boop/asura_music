@@ -20,7 +20,9 @@ import {
   RepeatI,
   SearchI,
   ShuffleI,
+  SlidersI,
   VolumeI,
+  WaveI,
 } from "./icons";
 
 function Progress() {
@@ -118,6 +120,12 @@ export default function PlayerBar() {
         </div>
 
         <div className="bar-act flex shrink-0 items-center">
+          <button aria-label="Моя волна" className={`icon-btn hide-sm ${s.waveActive || (s.panel === "home" && s.homeView.kind === "wave") ? "on" : ""}`} onClick={() => s.openHome({ kind: "wave" })}>
+            <WaveI size={20} />
+          </button>
+          <button aria-label="Эквалайзер" className={`icon-btn hide-sm ${s.panel === "equalizer" ? "on" : ""}`} onClick={() => s.setPanel("equalizer")}>
+            <SlidersI size={20} />
+          </button>
           <button aria-label="Нравится" className={`icon-btn ${isLiked ? "on" : ""}`} onClick={() => current && s.toggleLike(current)}>
             {isLiked ? <HeartFillI size={20} /> : <HeartI size={20} />}
           </button>

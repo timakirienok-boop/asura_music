@@ -19,6 +19,7 @@ import ScHost from "./ScHost";
 import SearchPanel from "./SearchPanel";
 import HomePanel from "./HomePanel";
 import ImportPanel from "./ImportPanel";
+import EqualizerPanel from "./EqualizerPanel";
 import AuthModal from "./AuthModal";
 import TopBar from "./TopBar";
 import Toast from "./Toast";
@@ -241,6 +242,7 @@ export default function App() {
       <HomePanel />
       <SearchPanel />
       <ImportPanel />
+      <EqualizerPanel />
       <SourceMenu />
       <ProfilePanel />
       <LyricsPanel />

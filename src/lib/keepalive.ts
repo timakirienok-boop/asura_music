@@ -36,6 +36,11 @@ let endedCb: (() => void) | null = null;
 let errorCb: (() => void) | null = null;
 let blessed = false;
 
+function bindMusic(m: HTMLAudioElement) {
+  m.addEventListener("ended", () => endedCb?.());
+  m.addEventListener("error", () => errorCb?.());
+}
+
 /**
  * iOS: a page's audio session is "ambient" by default — the ringer switch mutes it and the page
  * is suspended the moment it goes to the background. "playback" keeps the audio (and the page)
@@ -68,14 +73,57 @@ export function mountKeepAlive(): () => void {
   const a = mk(ANCHOR_ID);
   a.loop = true;
   const m = mk(MUSIC_ID);
-  m.addEventListener("ended", () => endedCb?.());
-  m.addEventListener("error", () => errorCb?.());
+  bindMusic(m);
   return () => {
     a.pause();
-    m.pause();
+    const currentMusic = music();
+    currentMusic?.pause();
     a.remove();
-    m.remove();
+    currentMusic?.remove();
   };
+}
+
+export function musicElement() {
+  return music();
+}
+
+/**
+ * Web Audio needs a CORS-enabled media element. Replacing the element (rather than attaching
+ * a source to a cross-origin element) keeps the existing player usable if a stream has no CORS
+ * headers: the equalizer can be switched off and a normal element is restored.
+ */
+export function replaceMusicElement(cors: boolean): HTMLAudioElement | null {
+  const old = music();
+  if (!old) return null;
+  const fresh = document.createElement("audio");
+  fresh.id = MUSIC_ID;
+  fresh.preload = old.preload;
+  fresh.loop = old.loop;
+  fresh.volume = old.volume;
+  fresh.muted = old.muted;
+  fresh.style.display = "none";
+  fresh.setAttribute("playsinline", "");
+  if (cors) fresh.crossOrigin = "anonymous";
+  const src = old.getAttribute("src");
+  if (src) fresh.src = src;
+  bindMusic(fresh);
+  const position = old.currentTime || 0;
+  const shouldResume = !old.paused;
+  old.pause();
+  old.remove();
+  document.body.appendChild(fresh);
+  // Keep the media session alive during the short Web Audio hand-over.
+  if (shouldResume) void fresh.play().catch(() => {});
+  if (position > 0) {
+    const seek = () => {
+      try {
+        fresh.currentTime = position;
+      } catch {}
+    };
+    if (fresh.readyState >= 1) seek();
+    else fresh.addEventListener("loadedmetadata", seek, { once: true });
+  }
+  return fresh;
 }
 
 /** Anchor on / off. Must also be called from a user gesture — browsers block audio outside one. */

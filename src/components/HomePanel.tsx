@@ -5,12 +5,14 @@ import { useStore, type HomeView } from "@/lib/store";
 import type { Track } from "@/lib/types";
 import { ArtistBubble, TrackCard, TrackRow } from "./cards";
 import { Cover, HScroll, Presence } from "./ui";
-import { BackI, BrandIcon, HeartFillI, LinkI, PlayI, ShuffleI } from "./icons";
+import { BackI, BrandIcon, HeartFillI, LinkI, PlayI, ShuffleI, SlidersI } from "./icons";
+import WaveFeed from "./WaveFeed";
 
 const TABS: { kind: HomeView["kind"]; label: string }[] = [
   { kind: "browse", label: "Главная" },
   { kind: "likes", label: "Любимое" },
   { kind: "playlists", label: "Плейлисты" },
+  { kind: "wave", label: "Моя волна" },
 ];
 
 function Rows({ list }: { list: Track[] }) {
@@ -39,7 +41,7 @@ export default function HomePanel() {
   const key = view.kind + ("slug" in view ? view.slug : "") + ("id" in view ? view.id : "");
 
   useEffect(() => {
-    if (open && view.kind === "likes") useStore.getState().refreshLikes();
+    if (open && (view.kind === "likes" || view.kind === "wave")) useStore.getState().refreshLikes();
   }, [open, view.kind]);
 
   useEffect(() => {
@@ -91,7 +93,7 @@ export default function HomePanel() {
   return (
     <Presence open={open} className="panel-home fixed bottom-[104px] left-1/2 z-40 w-[min(900px,95vw)] -translate-x-1/2 sm:bottom-[112px]">
       <div className="glass-strong overflow-hidden rounded-[30px]">
-        <div className="flex items-center gap-1 border-b border-white/10 px-4 pt-3">
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-white/10 px-4 pt-3 scrollbar-none">
           {view.kind === "artist" || view.kind === "playlist" ? (
             <button className="icon-btn mb-2" onClick={() => setView({ kind: view.kind === "playlist" ? "playlists" : "browse" })} aria-label="Назад">
               <BackI size={20} />
@@ -100,13 +102,18 @@ export default function HomePanel() {
           {TABS.map((t) => {
             const active = view.kind === t.kind || (t.kind === "browse" && view.kind === "artist") || (t.kind === "playlists" && view.kind === "playlist");
             return (
-              <button key={t.kind} onClick={() => setView({ kind: t.kind } as HomeView)} className={`relative px-4 pb-3 pt-1.5 text-[14px] font-semibold transition-colors ${active ? "text-white" : "text-white/50 hover:text-white/80"}`}>
+              <button key={t.kind} onClick={() => setView({ kind: t.kind } as HomeView)} className={`relative shrink-0 px-4 pb-3 pt-1.5 text-[14px] font-semibold transition-colors ${active ? "text-white" : "text-white/50 hover:text-white/80"}`}>
                 {t.label}
                 {active && <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-full" style={{ background: "var(--accent)", boxShadow: "0 0 14px var(--accent)" }} />}
               </button>
             );
           })}
-          <div className="hide-sm ml-auto mb-2 text-[11px] text-white/40">{catalog.length} треков · {artists.length} исполнителей</div>
+          <div className="ml-auto mb-2 flex shrink-0 items-center gap-1">
+            <span className="hide-sm text-[11px] text-white/40">{catalog.length} треков · {artists.length} исполнителей</span>
+            <button className="icon-btn !h-8 !w-8" aria-label="Эквалайзер" title="Конфигуратор эквалайзера" onClick={() => useStore.setState({ panel: "equalizer", sourceMenu: false, profileOpen: false })}>
+              <SlidersI size={17} />
+            </button>
+          </div>
         </div>
 
         <div ref={body} className="scroll-y max-h-[58vh] px-5 py-4">
@@ -192,6 +199,8 @@ export default function HomePanel() {
                 ))}
               </div>
             ))}
+
+          {view.kind === "wave" && <WaveFeed />}
 
           {view.kind === "playlist" &&
             (plTracks ? (
