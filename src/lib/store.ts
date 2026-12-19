@@ -4,6 +4,7 @@ import { ytCtl } from "./ytplayer";
 import { anchorPause, bgBless, bgPause, bgPlay, bgSeek, bgVolume, canPlayHls, keepAlive } from "./keepalive";
 import { scPause, scPlay, scSeek, scSetVolume, scStop } from "./scwidget";
 import { makeWave } from "./wave";
+import { disableAudioProcessing } from "./equalizer";
 import type { Artist, Playlist, Track, User } from "./types";
 
 export type Repeat = "off" | "all" | "one";
@@ -49,6 +50,8 @@ type State = {
   repeat: Repeat;
   /** true while the queue is a personalized, endlessly extending "My wave" feed */
   waveActive: boolean;
+  /** true when the plain audio element is routed through the Web Audio EQ graph */
+  eqProcessing: boolean;
 
   panel: Panel;
   homeView: HomeView;
@@ -121,6 +124,7 @@ export const useStore = create<State>((set, get) => ({
   shuffle: false,
   repeat: "off",
   waveActive: false,
+  eqProcessing: false,
 
   panel: null,
   homeView: { kind: "browse" },
@@ -422,9 +426,10 @@ export const useStore = create<State>((set, get) => ({
       try {
         const qs = new URLSearchParams({ ytId: cur.ytId, artist: cur.artist, title: cur.title, duration: String(cur.duration || 0) });
         if (cur.scId) qs.set("scId", cur.scId);
+        if (get().eqProcessing) qs.set("eq", "1");
         const r = await fetch(`/api/audio?${qs}`);
         const j = r.ok ? await r.json() : null;
-        if (j?.url && stillHere() && !(j.format === "hls" && !canPlayHls())) {
+        if (j?.url && stillHere() && !(j.format === "hls" && !get().eqProcessing && !canPlayHls())) {
           if (await get().playStream(j.url, get().time)) return;
         }
         // no plain stream (or it did not start): the official SoundCloud embed plays it anyway
@@ -447,12 +452,16 @@ export const useStore = create<State>((set, get) => ({
     }
     anchorPause();
     ytCtl.pause();
-    set({ streamMode: true, streamKind: "audio", streamUrl: url, coverOnly: true, playing: true, buffering: false });
+    set({ streamMode: true, streamKind: "audio", streamUrl: url, coverOnly: true, bg: false, playing: true, buffering: false });
     return true;
   },
 
   /** No playable clip and no plain stream: the official SoundCloud embed plays the track with the cover shown. */
   playSc: async (trackUrl, pos) => {
+    if (get().eqProcessing) {
+      disableAudioProcessing();
+      bgPause();
+    }
     const cur = get().current;
     const ok = await scPlay(trackUrl, pos ?? get().time);
     if (!ok) return false;
@@ -462,7 +471,7 @@ export const useStore = create<State>((set, get) => ({
     }
     ytCtl.pause();
     keepAlive(true); // the silent anchor keeps the page alive while the embed plays
-    set({ streamMode: true, streamKind: "sc", streamUrl: trackUrl, coverOnly: true, playing: true, buffering: false });
+    set({ streamMode: true, streamKind: "sc", streamUrl: trackUrl, coverOnly: true, bg: false, eqProcessing: false, playing: true, buffering: false });
     return true;
   },
 

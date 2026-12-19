@@ -1,4 +1,5 @@
 "use client";
+import { isHlsProxy, playHls, stopHls } from "./hlsMedia";
 
 const ANCHOR_ID = "aura-keepalive"; // silent loop: keeps the page's audio session alive
 const MUSIC_ID = "aura-bgmusic"; // the stream that carries the music while the page is hidden
@@ -93,6 +94,7 @@ export function musicElement() {
  * headers: the equalizer can be switched off and a normal element is restored.
  */
 export function replaceMusicElement(cors: boolean): HTMLAudioElement | null {
+  stopHls();
   const old = music();
   if (!old) return null;
   const fresh = document.createElement("audio");
@@ -162,19 +164,27 @@ export function bgBless() {
 /** Loads the stream ahead of time, so switching to it in the background is instant. */
 export function bgPreload(url: string) {
   const m = music();
-  if (m && m.src !== url) m.src = url;
+  if (!m || isHlsProxy(url)) return;
+  const same = m.getAttribute("src") === url || m.src === new URL(url, window.location.href).href;
+  if (!same) {
+    stopHls();
+    m.src = url;
+  }
 }
 
 /** Plays the stream from `pos` seconds on the music element. */
 export function bgPlay(url: string, pos: number): Promise<boolean> {
   const m = music();
   if (!m) return Promise.resolve(false);
+  if (isHlsProxy(url)) return playHls(m, url, pos);
+  stopHls();
   const seek = () => {
     try {
       if (pos > 0 && m.duration > 1) m.currentTime = Math.min(pos, m.duration - 1);
     } catch {}
   };
-  if (m.src !== url) {
+  const same = m.getAttribute("src") === url || m.src === new URL(url, window.location.href).href;
+  if (!same) {
     m.src = url; // a new source starts from 0 on its own
     if (pos > 0) {
       if (m.readyState >= 1) seek();

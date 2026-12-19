@@ -1,5 +1,5 @@
 "use client";
-import { musicElement, replaceMusicElement } from "./keepalive";
+import { musicElement } from "./keepalive";
 
 export const EQ_BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
 
@@ -33,12 +33,13 @@ export const EQ_PRESETS: EqPreset[] = [
 
 const STORAGE_KEY = "aura_equalizer_v1";
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const copySettings = (settings: EqSettings): EqSettings => ({ ...settings, bands: [...settings.bands] });
 
 export function loadEqSettings(): EqSettings {
-  if (typeof window === "undefined") return { ...DEFAULT_EQ_SETTINGS, bands: [...DEFAULT_EQ_SETTINGS.bands] };
+  if (typeof window === "undefined") return copySettings(DEFAULT_EQ_SETTINGS);
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<EqSettings> | null;
-    if (!raw) return { ...DEFAULT_EQ_SETTINGS, bands: [...DEFAULT_EQ_SETTINGS.bands] };
+    if (!raw) return copySettings(DEFAULT_EQ_SETTINGS);
     const bands = Array.isArray(raw.bands) && raw.bands.length === EQ_BANDS.length
       ? raw.bands.map((n) => clamp(Number(n) || 0, -12, 12))
       : [...DEFAULT_EQ_SETTINGS.bands];
@@ -48,7 +49,7 @@ export function loadEqSettings(): EqSettings {
       preset: typeof raw.preset === "string" ? raw.preset : "custom",
     };
   } catch {
-    return { ...DEFAULT_EQ_SETTINGS, bands: [...DEFAULT_EQ_SETTINGS.bands] };
+    return copySettings(DEFAULT_EQ_SETTINGS);
   }
 }
 
@@ -63,106 +64,201 @@ let source: MediaElementAudioSourceNode | null = null;
 let filters: BiquadFilterNode[] = [];
 let output: GainNode | null = null;
 let attached: HTMLMediaElement | null = null;
-let latest: EqSettings = { ...DEFAULT_EQ_SETTINGS, bands: [...DEFAULT_EQ_SETTINGS.bands] };
+let latest: EqSettings = copySettings(DEFAULT_EQ_SETTINGS);
+let processing = false;
 
-function disconnectGraph() {
+function audioContextClass() {
+  if (typeof window === "undefined") return null;
+  return window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext ?? null;
+}
+
+function getContext() {
+  const AudioContextClass = audioContextClass();
+  if (!AudioContextClass) return null;
+  if (!context || context.state === "closed") context = new AudioContextClass();
+  return context;
+}
+
+/** Build one reusable peaking-filter chain. The caller connects its input and output. */
+function buildFilterChain(ctx: AudioContext, settings: EqSettings) {
+  const nodes = EQ_BANDS.map((frequency, i) => {
+    const filter = ctx.createBiquadFilter();
+    filter.type = "peaking";
+    filter.frequency.value = frequency;
+    filter.Q.value = 1.1;
+    filter.gain.value = clamp(settings.bands[i] ?? 0, -12, 12);
+    return filter;
+  });
+  for (let i = 1; i < nodes.length; i++) nodes[i - 1].connect(nodes[i]);
+  const gain = ctx.createGain();
+  gain.gain.value = Math.pow(10, clamp(settings.preamp, -6, 6) / 20);
+  nodes[nodes.length - 1].connect(gain);
+  return { filters: nodes, output: gain };
+}
+
+function disconnectNodes() {
   try { source?.disconnect(); } catch {}
   for (const filter of filters) {
     try { filter.disconnect(); } catch {}
   }
   try { output?.disconnect(); } catch {}
-  source = null;
-  filters = [];
-  output = null;
-  attached = null;
+}
+
+function connectProcessedGraph() {
+  if (!source || !filters.length || !output || !context) return;
+  disconnectNodes();
+  // disconnectNodes() also removes the links between filters. Rebuild the whole
+  // chain rather than leaving only the first filter connected to the source.
+  for (let i = 1; i < filters.length; i++) filters[i - 1].connect(filters[i]);
+  filters[filters.length - 1].connect(output);
+  source.connect(filters[0]);
+  output.connect(context.destination);
+}
+
+function connectDirectGraph() {
+  if (!source || !context) return;
+  disconnectNodes();
+  // A MediaElementSource remains the element's only audio route. Connecting it
+  // directly bypasses the EQ without silencing the track or replacing the element.
+  source.connect(context.destination);
 }
 
 export function applyEqSettings(settings: EqSettings) {
-  latest = { ...settings, bands: [...settings.bands] };
+  latest = copySettings(settings);
   if (!context || !filters.length || !output) return;
   const now = context.currentTime;
   filters.forEach((filter, i) => filter.gain.setTargetAtTime(clamp(settings.bands[i] ?? 0, -12, 12), now, 0.035));
   output.gain.setTargetAtTime(Math.pow(10, clamp(settings.preamp, -6, 6) / 20), now, 0.035);
 }
 
-async function attach(element: HTMLMediaElement) {
-  if (attached === element && source && context) {
-    await context.resume();
-    applyEqSettings(latest);
-    return true;
-  }
-  disconnectGraph();
-  const AudioContextClass = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioContextClass) return false;
-  if (!context || context.state === "closed") context = new AudioContextClass();
-  source = context.createMediaElementSource(element);
-  filters = EQ_BANDS.map((frequency) => {
-    const filter = context!.createBiquadFilter();
-    filter.type = "peaking";
-    filter.frequency.value = frequency;
-    filter.Q.value = 1.1;
-    filter.gain.value = 0;
-    return filter;
-  });
-  output = context.createGain();
-  source.connect(filters[0]);
-  for (let i = 0; i < filters.length - 1; i++) filters[i].connect(filters[i + 1]);
-  filters[filters.length - 1].connect(output);
-  output.connect(context.destination);
-  attached = element;
-  applyEqSettings(latest);
-  await context.resume();
-  return true;
+export function isAudioProcessingEnabled() {
+  return processing && !!source && !!context && context.state !== "closed";
 }
 
-async function resumeAfterReplace(element: HTMLMediaElement, wasPlaying: boolean, position: number): Promise<boolean> {
-  if (position > 0) {
-    try { element.currentTime = position; } catch {}
-  }
-  if (!wasPlaying) return true;
+/** Call synchronously from a click so mobile browsers grant the later audio hand-over. */
+export function primeAudioContext() {
+  const ctx = getContext();
+  if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => {});
+}
+
+function processableElement(element: HTMLMediaElement) {
+  const src = element.currentSrc || element.src;
+  if (!src) return false;
+  if (src.startsWith("blob:")) return true;
   try {
-    await element.play();
-    return true;
+    // Cross-origin iframe audio cannot be captured at all. The activation flow
+    // uses a same-origin proxy (or an hls.js blob), so do not claim processing
+    // for an arbitrary remote element without verifying its CORS behavior.
+    return new URL(src, window.location.href).origin === window.location.origin;
   } catch {
     return false;
   }
 }
 
-/** Enable real Web Audio processing on the plain <audio> stream used by the player. */
+async function attach(element: HTMLMediaElement) {
+  const previousContext = context;
+  const ctx = getContext();
+  if (!ctx || !processableElement(element)) return false;
+  if (previousContext !== ctx) {
+    disconnectNodes();
+    source = null;
+    filters = [];
+    output = null;
+    attached = null;
+    processing = false;
+  }
+  if (attached === element && source) {
+    processing = true;
+    connectProcessedGraph();
+    applyEqSettings(latest);
+    await ctx.resume();
+    return ctx.state === "running";
+  }
+
+  // The player owns the current element; drop references to a replaced one.
+  disconnectNodes();
+  source = null;
+  filters = [];
+  output = null;
+  attached = null;
+  try {
+    source = ctx.createMediaElementSource(element);
+    const chain = buildFilterChain(ctx, latest);
+    filters = chain.filters;
+    output = chain.output;
+    attached = element;
+    processing = true;
+    connectProcessedGraph();
+    applyEqSettings(latest);
+    await ctx.resume();
+    return ctx.state === "running";
+  } catch {
+    processing = false;
+    disconnectNodes();
+    source = null;
+    filters = [];
+    output = null;
+    attached = null;
+    return false;
+  }
+}
+
+/** Enable real Web Audio processing on the current same-origin/plain audio element. */
 export async function enableAudioProcessing(settings: EqSettings): Promise<boolean> {
   if (typeof window === "undefined") return false;
-  const old = musicElement();
-  if (!old) return false;
-  const wasPlaying = !old.paused;
-  const position = old.currentTime || 0;
-  disconnectGraph();
-  const fresh = replaceMusicElement(true);
-  if (!fresh) return false;
-  latest = { ...settings, bands: [...settings.bands] };
-  try {
-    const ok = await attach(fresh);
-    if (!ok) throw new Error("Web Audio is unavailable");
-    const resumed = await resumeAfterReplace(fresh, wasPlaying, position);
-    if (!resumed) throw new Error("The CORS-enabled stream could not play");
-    return true;
-  } catch {
-    disconnectGraph();
-    const direct = replaceMusicElement(false);
-    if (direct) void resumeAfterReplace(direct, wasPlaying, position);
-    return false;
-  }
+  const element = musicElement();
+  if (!element) return false;
+  latest = copySettings(settings);
+  const ok = await attach(element);
+  if (!ok) disableAudioProcessing();
+  return ok;
 }
 
-/** Restore the normal media element and bypass the equalizer graph. */
+/** Bypass the filters while keeping the media element and its current position. */
 export function disableAudioProcessing() {
-  const old = musicElement();
-  if (!old) {
-    disconnectGraph();
-    return;
+  processing = false;
+  if (source && context) connectDirectGraph();
+}
+
+/**
+ * Play a short, quiet noise burst through the same filter chain. This gives a useful
+ * audible preview even when the current YouTube/SoundCloud iframe cannot be captured.
+ */
+export async function previewEqualizer(settings: EqSettings, seconds = 2): Promise<boolean> {
+  const ctx = getContext();
+  if (!ctx) return false;
+  try {
+    latest = copySettings(settings);
+    await ctx.resume();
+    const length = Math.max(1, Math.floor(ctx.sampleRate * seconds));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let brown = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      brown = (brown + 0.02 * white) / 1.02;
+      const fade = Math.min(1, i / (ctx.sampleRate * 0.04), (length - i) / (ctx.sampleRate * 0.04));
+      data[i] = (white * 0.28 + brown * 2.4) * 0.12 * fade;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const chain = buildFilterChain(ctx, settings);
+    const trim = ctx.createGain();
+    trim.gain.value = 0.45;
+    noise.connect(chain.filters[0]);
+    chain.output.connect(trim);
+    trim.connect(ctx.destination);
+    noise.onended = () => {
+      try { noise.disconnect(); } catch {}
+      for (const filter of chain.filters) {
+        try { filter.disconnect(); } catch {}
+      }
+      try { chain.output.disconnect(); } catch {}
+      try { trim.disconnect(); } catch {}
+    };
+    noise.start();
+    return ctx.state === "running";
+  } catch {
+    return false;
   }
-  const wasPlaying = !old.paused;
-  const position = old.currentTime || 0;
-  disconnectGraph();
-  const fresh = replaceMusicElement(false);
-  if (fresh) void resumeAfterReplace(fresh, wasPlaying, position);
 }

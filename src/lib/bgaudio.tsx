@@ -40,7 +40,7 @@ export default function BackgroundAudio() {
     let bg = false; // the stream is carrying the music
     let bgYt = "";
     let starting = false;
-    let url: { ytId: string; url: string; at: number } | null = null;
+    let url: { ytId: string; url: string; at: number; eq: boolean } | null = null;
     let wasPlaying = false;
     let lastT = -1; // last position heard from the stream
     let lastAt = 0;
@@ -54,16 +54,21 @@ export default function BackgroundAudio() {
     let syncTimer: ReturnType<typeof setTimeout> | undefined;
 
     async function resolve(t: T, force = false) {
-      if (!force && url && url.ytId === t.ytId && Date.now() - url.at < 120_000) return url.url || null;
+      const eq = st().eqProcessing;
+      if (!force && url && url.ytId === t.ytId && url.eq === eq && Date.now() - url.at < 120_000) return url.url || null;
       try {
         const qs = new URLSearchParams({ ytId: t.ytId, artist: t.artist, title: t.title, duration: String(t.duration || 0) });
         if (t.scId) qs.set("scId", t.scId);
+        if (eq) qs.set("eq", "1");
         const r = await fetch(`/api/audio?${qs}`);
         const j = r.ok ? await r.json() : null;
         let u = typeof j?.url === "string" ? j.url : "";
-        if (u && j?.format === "hls" && !canPlayHls()) u = "";
-        url = { ytId: t.ytId, url: u, at: Date.now() };
-        if (u && !document.hidden) bgPreload(u); // ready before the app is minimised
+        // EQ uses hls.js when native HLS is unavailable; ordinary background
+        // playback keeps the original native-HLS capability check.
+        if (u && j?.format === "hls" && !eq && !canPlayHls()) u = "";
+        url = { ytId: t.ytId, url: u, at: Date.now(), eq };
+        // Never replace an already active plain stream while refreshing its URL.
+        if (u && !document.hidden && !st().streamMode && !st().bg) bgPreload(u);
         return u || null;
       } catch {
         return null;
@@ -110,7 +115,7 @@ export default function BackgroundAudio() {
       const s = st();
       if (!s.playing || !s.current || bg || s.streamMode || starting) return false;
       const t = s.current;
-      const u = url && url.ytId === t.ytId && url.url && Date.now() - url.at < 120_000 ? url.url : null;
+      const u = url && url.ytId === t.ytId && url.eq === s.eqProcessing && url.url && Date.now() - url.at < 120_000 ? url.url : null;
       if (!u) return false; // not looked up yet → the regular path (timer) tries
       const pos = s.time || ytCtl.time();
       ytCtl.pause();
@@ -263,6 +268,12 @@ export default function BackgroundAudio() {
       if (document.hidden && prev.playing && !s.playing) wasPlaying = false;
       // have the stream ready before the app is minimised
       if (s.current?.ytId !== prev.current?.ytId && s.current && s.playing && !document.hidden) resolve(s.current);
+      if (s.eqProcessing !== prev.eqProcessing && s.current) resolve(s.current, true);
+      // An explicit plain-stream hand-over ends the old background hand-over state.
+      if (s.streamMode && s.streamKind === "audio" && prev.bg && !s.bg) {
+        bg = false;
+        bgYt = "";
+      }
       const changed = s.current?.ytId !== prev.current?.ytId;
       if (s.bg !== prev.bg || s.playing !== prev.playing || changed) sync(changed ? 120 : undefined);
     });
@@ -320,7 +331,8 @@ export default function BackgroundAudio() {
     onBgEnded(() => {
       const s = st();
       if (!bg && !s.streamMode) return;
-      if (s.repeat === "one" && (url?.url || s.streamUrl)) bgPlay((url?.url || s.streamUrl)!, 0);
+      const repeatUrl = s.streamMode && s.streamUrl ? s.streamUrl : url?.url || s.streamUrl;
+      if (s.repeat === "one" && repeatUrl) bgPlay(repeatUrl, 0);
       else s.next(true);
     });
     onBgError(recover);
