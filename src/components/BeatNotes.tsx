@@ -83,7 +83,9 @@ export default function BeatNotes() {
     const tick = () => {
       const st = useStore.getState();
       if (!st.playing || !st.current) return;
-      const t = ytCtl.time();
+      // Stream mode and background hand-off do not advance the YouTube clock.
+      // Use the store's mirrored playback position so the border keeps beating there too.
+      const t = st.bg || st.streamMode ? st.time : ytCtl.time();
       if (t <= 0.05) return;
       const idx = Math.floor(t / beatLen);
       if (idx === state.current.lastBeat) return;

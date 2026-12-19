@@ -131,7 +131,7 @@ export default function Stage() {
         <div className="amb absolute -left-[10%] top-[5%] h-[60vmax] w-[60vmax] rounded-full opacity-60 blur-[120px]" style={{ background: "radial-gradient(circle,hsl(var(--h) 95% 55%),transparent 62%)" }} />
         <div className="amb absolute -right-[10%] top-[30%] h-[55vmax] w-[55vmax] rounded-full opacity-50 blur-[120px]" style={{ background: "radial-gradient(circle,hsl(var(--h2) 95% 52%),transparent 62%)" }} />
         <div className="amb absolute bottom-[-20%] left-[25%] h-[50vmax] w-[50vmax] rounded-full opacity-40 blur-[120px]" style={{ background: "radial-gradient(circle,hsl(calc(var(--h2) + 40) 95% 50%),transparent 62%)" }} />
-        {current && (
+        {current?.cover && (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={current.ytId} src={current.cover} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-40 blur-3xl" />
         )}

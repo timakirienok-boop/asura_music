@@ -63,6 +63,8 @@ let context: AudioContext | null = null;
 let source: MediaElementAudioSourceNode | null = null;
 let filters: BiquadFilterNode[] = [];
 let output: GainNode | null = null;
+let analyser: AnalyserNode | null = null;
+let frequencyData = new Uint8Array(0);
 let attached: HTMLMediaElement | null = null;
 let latest: EqSettings = copySettings(DEFAULT_EQ_SETTINGS);
 let processing = false;
@@ -77,6 +79,55 @@ function getContext() {
   if (!AudioContextClass) return null;
   if (!context || context.state === "closed") context = new AudioContextClass();
   return context;
+}
+
+/** A transparent analyser tap: it passes audio through unchanged and feeds the music border. */
+function ensureAnalyser(ctx: AudioContext) {
+  if (!analyser) {
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    frequencyData = new Uint8Array(analyser.frequencyBinCount);
+  }
+  return analyser;
+}
+
+export type AudioLevels = {
+  energy: number;
+  bass: number;
+  mid: number;
+  treble: number;
+  bands: number[];
+};
+
+/** Current frequency energy, normalized to 0–1. Returns null when no capturable audio exists. */
+export function getAudioLevels(): AudioLevels | null {
+  if (!analyser || !context || context.state !== "running") return null;
+  if (frequencyData.length !== analyser.frequencyBinCount) {
+    frequencyData = new Uint8Array(analyser.frequencyBinCount);
+  }
+  analyser.getByteFrequencyData(frequencyData);
+  const average = (from: number, to: number) => {
+    const start = Math.max(0, Math.min(frequencyData.length, from));
+    const end = Math.max(start, Math.min(frequencyData.length, to));
+    if (end === start) return 0;
+    let sum = 0;
+    for (let i = start; i < end; i++) sum += frequencyData[i];
+    return sum / (end - start) / 255;
+  };
+  const count = frequencyData.length;
+  const bands = Array.from({ length: 32 }, (_, i) => {
+    const from = Math.floor((i / 32) * count);
+    const to = Math.max(from + 1, Math.floor(((i + 1) / 32) * count));
+    return average(from, to);
+  });
+  return {
+    energy: average(0, count),
+    bass: average(0, Math.max(1, Math.floor(count * 0.12))),
+    mid: average(Math.floor(count * 0.12), Math.floor(count * 0.55)),
+    treble: average(Math.floor(count * 0.55), count),
+    bands,
+  };
 }
 
 /** Build one reusable peaking-filter chain. The caller connects its input and output. */
@@ -102,25 +153,31 @@ function disconnectNodes() {
     try { filter.disconnect(); } catch {}
   }
   try { output?.disconnect(); } catch {}
+  try { analyser?.disconnect(); } catch {}
 }
 
 function connectProcessedGraph() {
   if (!source || !filters.length || !output || !context) return;
+  const tap = ensureAnalyser(context);
   disconnectNodes();
   // disconnectNodes() also removes the links between filters. Rebuild the whole
   // chain rather than leaving only the first filter connected to the source.
   for (let i = 1; i < filters.length; i++) filters[i - 1].connect(filters[i]);
   filters[filters.length - 1].connect(output);
   source.connect(filters[0]);
-  output.connect(context.destination);
+  // The analyser is a pass-through tap, so EQ and playback remain unchanged.
+  output.connect(tap);
+  tap.connect(context.destination);
 }
 
 function connectDirectGraph() {
   if (!source || !context) return;
+  const tap = ensureAnalyser(context);
   disconnectNodes();
   // A MediaElementSource remains the element's only audio route. Connecting it
   // directly bypasses the EQ without silencing the track or replacing the element.
-  source.connect(context.destination);
+  source.connect(tap);
+  tap.connect(context.destination);
 }
 
 export function applyEqSettings(settings: EqSettings) {
@@ -164,6 +221,8 @@ async function attach(element: HTMLMediaElement) {
     source = null;
     filters = [];
     output = null;
+    analyser = null;
+    frequencyData = new Uint8Array(0);
     attached = null;
     processing = false;
   }
@@ -198,6 +257,8 @@ async function attach(element: HTMLMediaElement) {
     source = null;
     filters = [];
     output = null;
+    analyser = null;
+    frequencyData = new Uint8Array(0);
     attached = null;
     return false;
   }

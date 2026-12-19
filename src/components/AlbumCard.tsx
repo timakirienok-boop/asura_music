@@ -5,6 +5,7 @@ import { useStore } from "@/lib/store";
 import { tempoFor } from "@/lib/tempo";
 import { Cover } from "./ui";
 import { BrandIcon, NoteI } from "./icons";
+import MusicBorder from "./MusicBorder";
 
 export default function AlbumCard() {
   const current = useStore((s) => s.current);
@@ -63,32 +64,35 @@ export default function AlbumCard() {
       <div ref={wrap}>
         <div
           ref={card}
-          className="glass relative w-[min(190px,44vw)] rounded-[22px] p-2.5 sm:w-[210px]"
+          className="glass relative isolate w-[min(190px,44vw)] rounded-[22px] p-2.5 sm:w-[210px]"
           style={{
             transformStyle: "preserve-3d",
             boxShadow: "0 30px 70px -20px hsl(var(--h) 100% 50% / .55), 0 0 calc(18px + var(--beat) * 34px) hsl(var(--h) 100% 55% / calc(.2 + var(--beat) * .4)), 0 0 0 calc(1px + var(--beat) * 1.5px) hsl(var(--h) 100% 70% / calc(.35 + var(--beat) * .45)), inset 0 1px 0 rgba(255,255,255,.3)",
             background: "linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.05))",
           }}
         >
-          {current ? (
-            <Cover src={current.cover} seed={current.title} rounded="rounded-[14px]" className="aspect-square w-full" />
-          ) : (
-            <div className="grid aspect-square w-full place-items-center rounded-[14px] bg-gradient-to-b from-white/10 to-black/40 text-white/80">
-              <NoteI size={64} />
-            </div>
-          )}
-          <div className="px-1 pb-1 pt-2.5">
-            <div className="truncate text-[13px] font-semibold leading-tight">{current ? current.title : "Ничего не играет"}</div>
-            <div className="mt-0.5 truncate text-[11px] text-white/65">{current ? `${current.album ? current.album + " · " : ""}${current.artist}` : "Выберите трек в поиске"}</div>
-            {current && streamMode ? (
-              <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">
-                {streamKind === "sc" && <BrandIcon id="soundcloud" size={14} />}
-                {streamKind === "sc" ? "Видео недоступно — играет SoundCloud" : "Видео недоступно — играет аудио"}
-              </div>
+          <MusicBorder radius={22} />
+          <div className="relative z-10">
+            {current ? (
+              <Cover src={current.cover} seed={current.title} rounded="rounded-[14px]" className="aspect-square w-full" />
             ) : (
-              current && coverOnly && <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">Клипа нет — играет с обложкой</div>
+              <div className="grid aspect-square w-full place-items-center rounded-[14px] bg-gradient-to-b from-white/10 to-black/40 text-white/80">
+                <NoteI size={64} />
+              </div>
             )}
-            {current && <div className="mt-1 text-[10px] tabular-nums text-white/45">♪ {tempoFor(current)} BPM</div>}
+            <div className="px-1 pb-1 pt-2.5">
+              <div className="truncate text-[13px] font-semibold leading-tight">{current ? current.title : "Ничего не играет"}</div>
+              <div className="mt-0.5 truncate text-[11px] text-white/65">{current ? `${current.album ? current.album + " · " : ""}${current.artist}` : "Выберите трек в поиске"}</div>
+              {current && streamMode ? (
+                <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">
+                  {streamKind === "sc" && <BrandIcon id="soundcloud" size={14} />}
+                  {streamKind === "sc" ? "Видео недоступно — играет SoundCloud" : "Видео недоступно — играет аудио"}
+                </div>
+              ) : (
+                current && coverOnly && <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-[var(--accent)]">Клипа нет — играет с обложкой</div>
+              )}
+              {current && <div className="mt-1 text-[10px] tabular-nums text-white/45">♪ {tempoFor(current)} BPM</div>}
+            </div>
           </div>
         </div>
       </div>

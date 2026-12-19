@@ -51,6 +51,29 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
+/* Music-reactive neon stripes live outside the glass surface. */
+.music-border {
+  position: absolute;
+  left: -18px;
+  top: -18px;
+  z-index: 0;
+  display: block;
+  width: calc(100% + 36px);
+  height: calc(100% + 36px);
+  overflow: visible;
+  pointer-events: none;
+}
+.music-border-compact {
+  left: -12px;
+  top: -12px;
+  width: calc(100% + 24px);
+  height: calc(100% + 24px);
+}
+.music-player > :not(.music-border) {
+  position: relative;
+  z-index: 1;
+}
+
 .hit {
   transition:
     background 0.2s,
