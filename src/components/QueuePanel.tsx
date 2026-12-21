@@ -16,12 +16,12 @@ export default function QueuePanel() {
   const drag = useRef({ on: false, y: 0, top: 0, moved: false });
 
   const suggestions = useMemo(() => {
-    const copy = [...catalog];
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-    return copy.slice(0, 40);
+    const hash = (value: string) => {
+      let h = 0;
+      for (let i = 0; i < value.length; i++) h = (h * 31 + value.charCodeAt(i)) >>> 0;
+      return h;
+    };
+    return [...catalog].sort((a, b) => hash(a.ytId) - hash(b.ytId)).slice(0, 40);
   }, [catalog]);
 
   const list = queue.length ? queue : suggestions;
@@ -31,14 +31,13 @@ export default function QueuePanel() {
     const el = scroller.current;
     if (!el) return;
     const apply = () => {
-      const box = el.getBoundingClientRect();
-      const mid = box.top + box.height / 2;
-      const half = box.height / 2 || 1;
+      const mid = el.scrollTop + el.clientHeight / 2;
+      const half = el.clientHeight / 2 || 1;
       for (const row of Array.from(el.children) as HTMLElement[]) {
-        const r = row.getBoundingClientRect();
-        const d = Math.max(-1.4, Math.min(1.4, (r.top + r.height / 2 - mid) / half)); // -1 … 1 from centre
+        // Use layout positions, not transformed rects: this avoids feedback while tilting.
+        const d = Math.max(-1.4, Math.min(1.4, (row.offsetTop + row.offsetHeight / 2 - mid) / half));
         const a = Math.abs(d);
-        row.style.transform = `perspective(700px) translateX(${(a * a * 46).toFixed(1)}px) rotateY(${(-d * 0 + a * 38).toFixed(1)}deg) scale(${(1 - a * 0.18).toFixed(3)})`;
+        row.style.transform = `perspective(900px) translateX(${(a * a * 34).toFixed(1)}px) rotateY(${(-d * 30).toFixed(1)}deg) rotateX(${(d * 4).toFixed(1)}deg) scale(${(1 - a * 0.16).toFixed(3)})`;
         row.style.opacity = String(Math.max(0.12, 1 - a * 0.85).toFixed(2));
       }
     };
@@ -94,6 +93,7 @@ export default function QueuePanel() {
       className="hide-md fixed left-5 top-1/2 z-10 w-[270px] -translate-y-[46%] select-none"
       style={{ maskImage: "linear-gradient(to bottom,transparent,#000 22%,#000 78%,transparent)", WebkitMaskImage: "linear-gradient(to bottom,transparent,#000 22%,#000 78%,transparent)" }}
     >
+      <div className="queue-tilt">
       <div className="mb-1 px-3">
         <div className="text-[14px] font-semibold tracking-tight">{queue.length ? "Продолжить" : "Для вас"}</div>
         <div className="text-[11px] text-white/55">{queue.length ? "Крутите колесом мыши" : "Нажмите, чтобы включить"}</div>
@@ -138,6 +138,7 @@ export default function QueuePanel() {
             </button>
           );
         })}
+      </div>
       </div>
     </aside>
   );

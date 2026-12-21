@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { useStore } from "@/lib/store";
-import { getAudioLevels } from "@/lib/equalizer";
+import { getMusicLevels } from "@/lib/musicAnalysis";
 
 type MusicBorderProps = {
   radius?: number;
@@ -35,9 +35,8 @@ function roundedRect(
 }
 
 /**
- * A neon, music-reactive outline. The canvas lives outside the glass surface so it never
- * covers the artwork, controls, or text. When a capturable audio graph exists its spectrum
- * drives the peaks; otherwise the existing BPM beat drives the same animation.
+ * Neon waveform outline. There is deliberately no wall-clock animation here: the shape is
+ * stable between beats, while its amplitude and colour follow the actual audio energy.
  */
 export default function MusicBorder({ radius = 22, compact = false }: MusicBorderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -76,7 +75,6 @@ export default function MusicBorder({ radius = 22, compact = false }: MusicBorde
 
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
-      // Two canvases are enough at ~30 fps; this keeps phones cool during long sessions.
       if (now - last < 32) return;
       last = now;
       if (!width || !height) resize();
@@ -84,65 +82,65 @@ export default function MusicBorder({ radius = 22, compact = false }: MusicBorde
 
       const rootStyle = getComputedStyle(document.documentElement);
       const beat = clamp(Number(rootStyle.getPropertyValue("--beat")) || 0, 0, 1);
-      const levels = getAudioLevels();
-      const energy = playing ? Math.max(beat, levels?.energy ?? 0) : 0;
-      const time = playing ? now / 1000 : 0;
-      // Keep the reference palette pink → violet → cyan, while slowly shifting hue
-      // and letting the beat push it brighter instead of following the cover's orange hues.
-      const hueA = 315 + Math.sin(time * 0.4) * 16 + energy * 18;
-      const hueB = 190 + Math.sin(time * 0.3 + 1) * 16 + energy * 24;
-      const hueMid = 265 + Math.sin(time * 0.35 + 2) * 14 + energy * 18;
+      const levels = getMusicLevels();
+      const audioEnergy = levels ? clamp((levels.energy - 0.015) * 1.8, 0, 1) : 0;
+      const energy = playing ? Math.max(beat, audioEnergy) : 0;
+      const h1 = Number(rootStyle.getPropertyValue("--h")) || 315;
+      const h2 = Number(rootStyle.getPropertyValue("--h2")) || 190;
+      const hueA = h1 + energy * 18;
+      const hueB = h2 + energy * 24;
+      const hueMid = (h1 + h2) / 2 + energy * 18;
       const gradient = ctx.createLinearGradient(0, 0, width, height);
       gradient.addColorStop(0, hsla(hueA, 100, 66, 0.95));
       gradient.addColorStop(0.48, hsla(hueMid, 100, 62, 0.9));
       gradient.addColorStop(1, hsla(hueB, 100, 66, 0.95));
 
       ctx.clearRect(0, 0, width, height);
-      const pad = compact ? 12 : 18;
+      const pad = compact ? 16 : 24;
       const w = width - pad * 2;
       const h = height - pad * 2;
       if (w <= 0 || h <= 0) return;
       const r = Math.max(0, Math.min(radius, w / 2, h / 2));
 
-      // Soft neon base, with a brighter knock on each beat.
+      // Soft neon base, with a brighter knock on each detected beat.
       ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       ctx.strokeStyle = gradient;
       ctx.shadowColor = hsla(hueA, 100, 60, 0.8);
-      ctx.shadowBlur = (compact ? 8 : 12) + energy * (compact ? 14 : 24);
-      ctx.globalAlpha = 0.55 + energy * 0.35;
-      ctx.lineWidth = 1.2 + energy * 2.2;
+      ctx.shadowBlur = (compact ? 10 : 14) + energy * (compact ? 18 : 28);
+      ctx.globalAlpha = 0.6 + energy * 0.35;
+      ctx.lineWidth = 1.8 + energy * 3;
       roundedRect(ctx, pad, pad, w, h, r);
       ctx.stroke();
       ctx.restore();
 
-      // Two counter-moving dashed strokes make the outline feel like moving stripes.
+      // Static dashed stripes; only the beat changes their offset, never free-running time.
       ctx.save();
       ctx.strokeStyle = gradient;
-      ctx.lineWidth = compact ? 1.2 : 1.6;
-      ctx.globalAlpha = 0.35 + energy * 0.45;
-      ctx.setLineDash([2 + energy * 3, Math.max(4, 9 - energy * 2)]);
-      ctx.lineDashOffset = -time * (compact ? 24 : 36);
+      ctx.lineWidth = compact ? 1.5 : 2;
+      ctx.globalAlpha = 0.4 + energy * 0.45;
+      ctx.setLineDash([3 + energy * 4, 9]);
+      ctx.lineDashOffset = -beat * 10;
       roundedRect(ctx, pad, pad, w, h, r);
       ctx.stroke();
-      ctx.setLineDash([14 + energy * 8, 12]);
-      ctx.lineDashOffset = time * 28;
-      ctx.globalAlpha = 0.22 + energy * 0.35;
-      roundedRect(ctx, pad + 3, pad + 3, Math.max(1, w - 6), Math.max(1, h - 6), Math.max(0, r - 3));
+      ctx.setLineDash([16 + energy * 8, 12]);
+      ctx.lineDashOffset = beat * 7;
+      ctx.globalAlpha = 0.25 + energy * 0.35;
+      roundedRect(ctx, pad + 4, pad + 4, Math.max(1, w - 8), Math.max(1, h - 8), Math.max(0, r - 4));
       ctx.stroke();
       ctx.restore();
 
       const bandAt = (p: number) => {
-        if (!levels?.bands.length) return 0.2;
+        if (!levels?.bands.length) return 0.22 + 0.12 * Math.sin(p * Math.PI * 6);
         const index = Math.min(levels.bands.length - 1, Math.floor(p * levels.bands.length));
         return levels.bands[index] ?? 0.2;
       };
 
-      // A different phase on each side gives a continuous waveform around the frame.
+      // The waveform has a fixed shape; audio bands and beat energy move its peaks.
       const drawWave = (edge: "top" | "right" | "bottom" | "left") => {
         const horizontal = edge === "top" || edge === "bottom";
-        const count = compact ? 24 : 56;
+        const count = compact ? 28 : 64;
         const start = pad + r;
         const end = (horizontal ? pad + w : pad + h) - r;
         const outward = edge === "top" || edge === "left" ? -1 : 1;
@@ -151,8 +149,8 @@ export default function MusicBorder({ radius = 22, compact = false }: MusicBorde
         for (let i = 0; i <= count; i++) {
           const p = i / count;
           const along = start + (end - start) * p;
-          const wave = Math.sin(p * Math.PI * 10 + time * 5) * (0.7 + energy * 2.2)
-            + (bandAt(p) - 0.2) * energy * (compact ? 9 : 14);
+          const wave = Math.sin(p * Math.PI * 8) * (1.1 + energy * 4.5)
+            + (bandAt(p) - 0.2) * energy * (compact ? 18 : 28);
           const offset = outward * wave;
           const x = horizontal ? along : (edge === "left" ? pad : pad + w) + offset;
           const y = horizontal ? (edge === "top" ? pad : pad + h) + offset : along;
@@ -160,32 +158,31 @@ export default function MusicBorder({ radius = 22, compact = false }: MusicBorde
           else ctx.lineTo(x, y);
         }
         ctx.strokeStyle = gradient;
-        ctx.lineWidth = (compact ? 1 : 1.25) + energy * 1.2;
-        ctx.globalAlpha = 0.3 + energy * 0.55;
-        ctx.shadowColor = hsla(hueB, 100, 65, 0.75);
-        ctx.shadowBlur = 6 + energy * 14;
+        ctx.lineWidth = 1.5 + energy * 2;
+        ctx.globalAlpha = 0.42 + energy * 0.5;
+        ctx.shadowColor = hsla(hueB, 100, 65, 0.8);
+        ctx.shadowBlur = 9 + energy * 20;
         ctx.stroke();
         ctx.restore();
       };
       (["top", "right", "bottom", "left"] as const).forEach(drawWave);
 
-      // Short equalizer-like stripes on the horizontal edges make the beat pop out.
+      // Equalizer-like stripes on the horizontal edges, driven only by audio/beat energy.
       const drawStripes = (edge: "top" | "bottom") => {
-        const count = compact ? 18 : 30;
+        const count = compact ? 20 : 36;
         const start = pad + r;
         const end = pad + w - r;
         const outward = edge === "top" ? -1 : 1;
         ctx.save();
         ctx.strokeStyle = gradient;
-        ctx.lineWidth = compact ? 1.4 : 1.8;
+        ctx.lineWidth = compact ? 1.8 : 2.2;
         ctx.lineCap = "round";
-        ctx.globalAlpha = 0.25 + energy * 0.55;
-        ctx.shadowColor = hsla(hueA, 100, 65, 0.7);
-        ctx.shadowBlur = 5 + energy * 12;
+        ctx.globalAlpha = 0.35 + energy * 0.55;
+        ctx.shadowColor = hsla(hueA, 100, 65, 0.75);
+        ctx.shadowBlur = 7 + energy * 16;
         for (let i = 0; i < count; i++) {
           const p = (i + 0.5) / count;
-          const length = (1 + energy * (4 + bandAt(p) * (compact ? 10 : 16)))
-            * (0.8 + 0.2 * Math.sin(time * 6 + i));
+          const length = 2 + energy * (6 + bandAt(p) * (compact ? 14 : 24));
           const x = start + (end - start) * p;
           const y = edge === "top" ? pad : pad + h;
           ctx.beginPath();

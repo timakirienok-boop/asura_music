@@ -6,6 +6,7 @@ import { loadYouTubeAPI, ytCtl } from "@/lib/ytplayer";
 import { keepAlive, mountKeepAlive } from "@/lib/keepalive";
 import { useKeyboardInset } from "@/lib/keyboard";
 import BackgroundAudio from "@/lib/bgaudio";
+import MusicAnalysis from "./MusicAnalysis";
 import Preloader from "./Preloader";
 import Stage from "./Stage";
 import Clock from "./Clock";
@@ -252,6 +253,7 @@ export default function App() {
       <Toast />
 
       <BackgroundAudio />
+      <MusicAnalysis />
 
       {intro && <Preloader progress={progress} onReveal={reveal} onDone={onDone} />}
     </div>

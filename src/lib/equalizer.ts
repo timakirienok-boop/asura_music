@@ -65,6 +65,7 @@ let filters: BiquadFilterNode[] = [];
 let output: GainNode | null = null;
 let analyser: AnalyserNode | null = null;
 let frequencyData = new Uint8Array(0);
+let timeData = new Uint8Array(0);
 let attached: HTMLMediaElement | null = null;
 let latest: EqSettings = copySettings(DEFAULT_EQ_SETTINGS);
 let processing = false;
@@ -94,6 +95,8 @@ function ensureAnalyser(ctx: AudioContext) {
 
 export type AudioLevels = {
   energy: number;
+  /** Time-domain RMS is more reliable for onset detection than average spectral energy. */
+  rms: number;
   bass: number;
   mid: number;
   treble: number;
@@ -107,6 +110,14 @@ export function getAudioLevels(): AudioLevels | null {
     frequencyData = new Uint8Array(analyser.frequencyBinCount);
   }
   analyser.getByteFrequencyData(frequencyData);
+  if (timeData.length !== analyser.fftSize) timeData = new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(timeData);
+  let timeSum = 0;
+  for (const value of timeData) {
+    const sample = (value - 128) / 128;
+    timeSum += sample * sample;
+  }
+  const rms = Math.sqrt(timeSum / Math.max(1, timeData.length));
   const average = (from: number, to: number) => {
     const start = Math.max(0, Math.min(frequencyData.length, from));
     const end = Math.max(start, Math.min(frequencyData.length, to));
@@ -123,6 +134,7 @@ export function getAudioLevels(): AudioLevels | null {
   });
   return {
     energy: average(0, count),
+    rms,
     bass: average(0, Math.max(1, Math.floor(count * 0.12))),
     mid: average(Math.floor(count * 0.12), Math.floor(count * 0.55)),
     treble: average(Math.floor(count * 0.55), count),
@@ -223,6 +235,7 @@ async function attach(element: HTMLMediaElement) {
     output = null;
     analyser = null;
     frequencyData = new Uint8Array(0);
+    timeData = new Uint8Array(0);
     attached = null;
     processing = false;
   }
@@ -259,6 +272,7 @@ async function attach(element: HTMLMediaElement) {
     output = null;
     analyser = null;
     frequencyData = new Uint8Array(0);
+    timeData = new Uint8Array(0);
     attached = null;
     return false;
   }

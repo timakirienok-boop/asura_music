@@ -5,6 +5,7 @@ import { useStore } from "@/lib/store";
 import { createPlayer, loadYouTubeAPI, ytCtl } from "@/lib/ytplayer";
 import { accentFromCover } from "@/lib/color";
 import BeatNotes from "./BeatNotes";
+import StageBorder from "./StageBorder";
 
 /** Full-bleed living background: the music video of the current track + glow edges. */
 export default function Stage() {
@@ -148,6 +149,7 @@ export default function Stage() {
       <div className="vignette" />
       <div className="floor-glow" />
       <div ref={glowRef} className="edge-glow" />
+      <StageBorder />
       <BeatNotes />
     </>
   );

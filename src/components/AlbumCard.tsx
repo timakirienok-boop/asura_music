@@ -72,7 +72,7 @@ export default function AlbumCard() {
           }}
         >
           <MusicBorder radius={22} />
-          <div className="relative z-10">
+          <div className="relative z-30">
             {current ? (
               <Cover src={current.cover} seed={current.title} rounded="rounded-[14px]" className="aspect-square w-full" />
             ) : (
