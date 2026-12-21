@@ -47,14 +47,6 @@ export default function AlbumCard() {
     );
   }, [current?.ytId]);
 
-  // gentle floating
-  useEffect(() => {
-    const tw = gsap.to(card.current, { y: -10, duration: 3, repeat: -1, yoyo: true, ease: "sine.inOut" });
-    return () => {
-      tw.kill();
-    };
-  }, []);
-
   useEffect(() => {
     gsap.to(wrap.current, { scale: playing ? 1 : 0.94, duration: 0.6, ease: "power3.out" });
   }, [playing]);

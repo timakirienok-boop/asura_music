@@ -36,21 +36,6 @@ export default function WaveFeed() {
           { opacity: 1, scale: 1, rotate: 0, duration: 0.75, ease: "expo.out" },
         );
       }
-      const bars = gsap.utils.toArray<HTMLElement>("[data-wave-bar]", root.current);
-      if (waveActive && playing) {
-        bars.forEach((bar, i) => {
-          gsap.to(bar, {
-            scaleY: () => gsap.utils.random(0.25, 1),
-            duration: 0.38 + (i % 5) * 0.07,
-            repeat: -1,
-            yoyo: true,
-            ease: "sine.inOut",
-            delay: i * 0.025,
-          });
-        });
-      } else {
-        gsap.to(bars, { scaleY: 0.22, duration: 0.45, ease: "power2.out", overwrite: true });
-      }
       gsap.fromTo(
         gsap.utils.toArray("[data-wave-row]", root.current),
         { opacity: 0, y: 12 },
@@ -83,7 +68,17 @@ export default function WaveFeed() {
           </div>
           <div className="hidden sm:flex h-12 items-end gap-[3px]" aria-hidden="true">
             {Array.from({ length: 18 }).map((_, i) => (
-              <span key={i} data-wave-bar className="w-[3px] origin-bottom rounded-full" style={{ height: `${22 + ((i * 29) % 72)}%`, background: "linear-gradient(to top,var(--accent),#fff)" }} />
+              <span
+                key={i}
+                data-wave-bar
+                className={`w-[3px] origin-bottom rounded-full ${waveActive && playing ? "wave-bar-live" : ""}`}
+                style={{
+                  height: `${22 + ((i * 29) % 72)}%`,
+                  background: "linear-gradient(to top,var(--accent),#fff)",
+                  animationDelay: `${(i % 7) * -0.09}s`,
+                  animationDuration: `${0.65 + (i % 5) * 0.08}s`,
+                }}
+              />
             ))}
           </div>
         </div>
@@ -100,7 +95,17 @@ export default function WaveFeed() {
         </div>
         <div className="pointer-events-none relative mt-4 flex h-9 items-end gap-[3px] sm:hidden" aria-hidden="true">
           {Array.from({ length: 32 }).map((_, i) => (
-            <span key={i} data-wave-bar className="flex-1 origin-bottom rounded-full" style={{ height: `${18 + ((i * 37) % 76)}%`, background: "linear-gradient(to top,var(--accent),#fff)" }} />
+            <span
+              key={i}
+              data-wave-bar
+              className={`flex-1 origin-bottom rounded-full ${waveActive && playing ? "wave-bar-live" : ""}`}
+              style={{
+                height: `${18 + ((i * 37) % 76)}%`,
+                background: "linear-gradient(to top,var(--accent),#fff)",
+                animationDelay: `${(i % 8) * -0.08}s`,
+                animationDuration: `${0.7 + (i % 6) * 0.06}s`,
+              }}
+            />
           ))}
         </div>
       </div>

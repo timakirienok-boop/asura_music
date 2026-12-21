@@ -22,7 +22,9 @@ export function Presence({
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open) setMounted(true);
+    if (!open) return;
+    const frame = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(frame);
   }, [open]);
 
   useLayoutEffect(() => {
@@ -78,8 +80,8 @@ export function Cover({
   className?: string;
   rounded?: string;
 }) {
-  const [bad, setBad] = useState(false);
-  useEffect(() => setBad(false), [src]);
+  const [badSrc, setBadSrc] = useState<string | null>(null);
+  const bad = src ? badSrc === src : false;
   const pal = paletteFor(seed);
   if (!src || bad)
     return (
@@ -92,30 +94,14 @@ export function Cover({
     );
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" loading="lazy" draggable={false} onError={() => setBad(true)} className={`object-cover ${rounded} ${className}`} />
+    <img src={src} alt="" loading="lazy" draggable={false} onError={() => setBadSrc(src ?? null)} className={`object-cover ${rounded} ${className}`} />
   );
 }
 
 export function Equalizer({ active = true, h = 14 }: { active?: boolean; h?: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const bars = ref.current?.querySelectorAll("span");
-    if (!bars) return;
-    const tw = gsap.to(bars, {
-      scaleY: () => 0.2 + Math.random() * 0.8,
-      duration: 0.35,
-      repeat: -1,
-      yoyo: true,
-      stagger: 0.1,
-      ease: "sine.inOut",
-    });
-    if (!active) tw.pause();
-    return () => {
-      tw.kill();
-    };
-  }, [active]);
+  // CSS transforms are composited by the browser; no GSAP ticker is needed for these tiny bars.
   return (
-    <span ref={ref} className="eq inline-flex items-end gap-[2px]" style={{ height: h }}>
+    <span className={`eq inline-flex items-end gap-[2px] ${active ? "is-active" : ""}`} style={{ height: h }} aria-hidden="true">
       <span style={{ height: "100%" }} />
       <span style={{ height: "100%" }} />
       <span style={{ height: "100%" }} />

@@ -58,7 +58,7 @@ export default function MusicBorder({ radius = 22, compact = false }: MusicBorde
       const nextWidth = canvas.clientWidth;
       const nextHeight = canvas.clientHeight;
       if (!nextWidth || !nextHeight) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       width = nextWidth;
       height = nextHeight;
       canvas.width = Math.round(width * dpr);
@@ -75,7 +75,8 @@ export default function MusicBorder({ radius = 22, compact = false }: MusicBorde
 
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
-      if (now - last < 32) return;
+      // The waveform is audio-driven; a paused card does not need a continuous repaint.
+      if (now - last < (playing ? 50 : 300) || document.hidden) return;
       last = now;
       if (!width || !height) resize();
       if (!width || !height) return;

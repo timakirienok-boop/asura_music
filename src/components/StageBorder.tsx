@@ -46,7 +46,7 @@ export default function StageBorder() {
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      const dpr = Math.min(1.75, window.devicePixelRatio || 1);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
@@ -58,7 +58,8 @@ export default function StageBorder() {
 
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
-      if (now - last < 40) return;
+      // Keep the travelling highlight smooth, but do not repaint a static paused frame at 60 fps.
+      if (now - last < (playing ? 50 : 400) || document.hidden) return;
       last = now;
       if (!width || !height) resize();
       const rootStyle = getComputedStyle(document.documentElement);

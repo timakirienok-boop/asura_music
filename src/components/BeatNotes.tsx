@@ -51,9 +51,17 @@ export default function BeatNotes() {
   useEffect(() => {
     const root = document.documentElement;
     const setBeat = (value: number) => root.style.setProperty("--beat", String(clamp(value, 0, 1)));
+    let lastPainted = -1;
+    const paint = (value: number) => {
+      const next = clamp(value, 0, 1);
+      // Avoid invalidating every canvas and glow on each analysis tick when the level is steady.
+      if (next === 0 ? lastPainted === 0 : Math.abs(next - lastPainted) < 0.025) return;
+      lastPainted = next;
+      setBeat(next);
+    };
     if (!playing || !current) {
       state.current = freshState();
-      setBeat(0);
+      paint(0);
       return;
     }
     if (state.current.ytId !== current.ytId) state.current = freshState(current.ytId);
@@ -101,7 +109,7 @@ export default function BeatNotes() {
       if (!st.playing || !st.current) return;
       if (st.buffering) {
         state.current.envelope *= 0.86;
-        setBeat(state.current.envelope);
+        paint(state.current.envelope);
         return;
       }
       const levels = getMusicLevels();
@@ -139,7 +147,7 @@ export default function BeatNotes() {
           // Fast attack, smooth release; no wall-clock sine or repeated GSAP tweens.
           state.current.envelope = Math.max(signal * 0.45, state.current.envelope * 0.86);
         }
-        setBeat(state.current.envelope);
+        paint(state.current.envelope);
         return;
       }
 
@@ -151,7 +159,7 @@ export default function BeatNotes() {
       const t = st.bg || st.streamMode ? st.time : ytCtl.time();
       if (t <= 0.05) {
         state.current.envelope *= 0.86;
-        setBeat(state.current.envelope);
+        paint(state.current.envelope);
         return;
       }
       const idx = Math.floor(t / beatLen);
@@ -162,13 +170,13 @@ export default function BeatNotes() {
       } else {
         state.current.envelope *= 0.86;
       }
-      setBeat(state.current.envelope);
+      paint(state.current.envelope);
     };
 
     const id = setInterval(tick, 42);
     return () => {
       clearInterval(id);
-      setBeat(0);
+      paint(0);
     };
   }, [playing, current, bpm, beatLen]);
 

@@ -10,7 +10,7 @@ type State = { ytId: string; data: Data };
 const NONE: Data = { found: false, synced: false, lines: [] };
 const memo = new Map<string, Data>();
 
-/** Centered, video-style subtitles with a bold italic caption treatment. */
+/** Compact video-style captions: one readable line, never a wall of text. */
 export default function LyricsPanel() {
   const open = useStore((s) => s.lyricsOpen);
   const current = useStore((s) => s.current);
@@ -49,8 +49,7 @@ export default function LyricsPanel() {
   const loading = !!track && !data;
   const lines = data?.lines ?? [];
   const idx = activeLine(lines, time);
-  const currentIndex = idx >= 0 ? idx : 0;
-  const currentLine = lines[currentIndex];
+  const currentLine = lines[idx >= 0 ? idx : 0];
   const message = !track
     ? "Включите трек — и здесь появятся слова"
     : loading
@@ -72,7 +71,6 @@ export default function LyricsPanel() {
             <div className="lyrics-empty">{message || "Слова скоро появятся"}</div>
           ) : (
             <div className="lyrics-lines">
-              {currentIndex > 0 && <div className="lyric-line-prev" aria-hidden>{lines[currentIndex - 1].text}</div>}
               <button
                 className="lyric-line-current"
                 onClick={() => useStore.getState().seek(currentLine.t)}
@@ -80,7 +78,6 @@ export default function LyricsPanel() {
               >
                 {currentLine.text}
               </button>
-              {currentIndex + 1 < lines.length && <div className="lyric-line-next" aria-hidden>{lines[currentIndex + 1].text}</div>}
             </div>
           )}
         </div>

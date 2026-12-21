@@ -11,7 +11,6 @@ import StageBorder from "./StageBorder";
 export default function Stage() {
   const hostWrap = useRef<HTMLDivElement>(null);
   const videoLayer = useRef<HTMLDivElement>(null);
-  const ambient = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
   const current = useStore((s) => s.current);
   const coverOnly = useStore((s) => s.coverOnly);
@@ -108,33 +107,16 @@ export default function Stage() {
   // the beat itself (glow pulse + jumping notes, locked to playback time and the
   // track's real BPM) lives in <BeatNotes/> below
 
-  // ambient blobs + glow breathing
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>(".amb").forEach((b, i) => {
-        gsap.to(b, {
-          x: () => gsap.utils.random(-220, 220),
-          y: () => gsap.utils.random(-160, 160),
-          scale: () => gsap.utils.random(0.8, 1.5),
-          duration: 7 + i * 2,
-          repeat: -1,
-          yoyo: true,
-          ease: "sine.inOut",
-        });
-      });
-    }, ambient);
-    return () => ctx.revert();
-  }, []);
-
   return (
     <>
-      <div ref={ambient} className="fixed inset-0 z-0 overflow-hidden bg-[#05040a]" data-intro>
-        <div className="amb absolute -left-[10%] top-[5%] h-[60vmax] w-[60vmax] rounded-full opacity-60 blur-[120px]" style={{ background: "radial-gradient(circle,hsl(var(--h) 95% 55%),transparent 62%)" }} />
-        <div className="amb absolute -right-[10%] top-[30%] h-[55vmax] w-[55vmax] rounded-full opacity-50 blur-[120px]" style={{ background: "radial-gradient(circle,hsl(var(--h2) 95% 52%),transparent 62%)" }} />
-        <div className="amb absolute bottom-[-20%] left-[25%] h-[50vmax] w-[50vmax] rounded-full opacity-40 blur-[120px]" style={{ background: "radial-gradient(circle,hsl(calc(var(--h2) + 40) 95% 50%),transparent 62%)" }} />
+      <div className="fixed inset-0 z-0 overflow-hidden bg-[#05040a]" data-intro>
+        {/* Static radial gradients keep the ambience without animating huge blurred layers. */}
+        <div className="amb absolute -left-[10%] top-[5%] h-[60vmax] w-[60vmax] rounded-full opacity-45" style={{ background: "radial-gradient(circle,hsl(var(--h) 95% 55%),transparent 68%)" }} />
+        <div className="amb absolute -right-[10%] top-[30%] h-[55vmax] w-[55vmax] rounded-full opacity-40" style={{ background: "radial-gradient(circle,hsl(var(--h2) 95% 52%),transparent 68%)" }} />
+        <div className="amb absolute bottom-[-20%] left-[25%] h-[50vmax] w-[50vmax] rounded-full opacity-30" style={{ background: "radial-gradient(circle,hsl(calc(var(--h2) + 40) 95% 50%),transparent 68%)" }} />
         {current?.cover && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={current.ytId} src={current.cover} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-40 blur-3xl" />
+          <img key={current.ytId} src={current.cover} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-30 blur-2xl" />
         )}
       </div>
 
