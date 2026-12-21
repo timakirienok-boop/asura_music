@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import gsap from "gsap";
 
 const STEPS = [
   [0, "Пробуждаем звук"],
@@ -9,10 +10,7 @@ const STEPS = [
   [94, "Почти готово"],
 ] as const;
 
-/**
- * Lightweight premium loading screen. Progress is painted directly to two DOM nodes;
- * there are no infinite GSAP timelines, large blurred blobs or equalizer animations.
- */
+/** Premium loading screen with restrained GSAP entrances and a subtle floating mark. */
 export default function Preloader({
   progress,
   onReveal,
@@ -23,6 +21,8 @@ export default function Preloader({
   onDone: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const counter = useRef<HTMLSpanElement>(null);
   const status = useRef<HTMLDivElement>(null);
@@ -39,12 +39,30 @@ export default function Preloader({
 
   useEffect(() => {
     const rootEl = root.current;
-    if (!rootEl) return;
+    const contentEl = content.current;
+    const markEl = mark.current;
+    const statusEl = status.current;
+    if (!rootEl || !contentEl || !markEl) return;
+
     const started = performance.now();
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let shown = 0;
     let step = -1;
     let exiting = false;
-    let finishTimer = 0;
+    let exitTimeline: gsap.core.Timeline | null = null;
+
+    const ambient = reduced
+      ? null
+      : gsap.to(markEl, { y: -5, duration: 1.8, repeat: -1, yoyo: true, ease: "sine.inOut", delay: 1 });
+    const ctx = gsap.context(() => {
+      if (reduced) return;
+      const letters = gsap.utils.toArray<HTMLElement>("[data-loader-letter]", rootEl);
+      gsap.timeline()
+        .fromTo(markEl, { opacity: 0, scale: 0.6, rotate: -30 }, { opacity: 1, scale: 1, rotate: 0, duration: 0.85, ease: "back.out(1.7)" }, 0)
+        .fromTo(letters, { opacity: 0, y: 24, rotateX: -65 }, { opacity: 1, y: 0, rotateX: 0, duration: 0.65, stagger: 0.07, ease: "power3.out" }, 0.18)
+        .fromTo(".preloader-tagline", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.55, ease: "power2.out" }, 0.45)
+        .fromTo(".preloader-progress", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 0.55);
+    }, root);
 
     const finish = () => {
       rootEl.style.display = "none";
@@ -54,11 +72,13 @@ export default function Preloader({
       if (exiting) return;
       exiting = true;
       window.clearInterval(timer);
+      ambient?.kill();
       cbs.current.onReveal();
       rootEl.style.pointerEvents = "none";
-      rootEl.style.transition = "opacity 700ms cubic-bezier(.4,0,.2,1)";
-      rootEl.style.opacity = "0";
-      finishTimer = window.setTimeout(finish, 720);
+      exitTimeline = gsap.timeline({ onComplete: finish });
+      exitTimeline
+        .to(contentEl, { opacity: 0, y: -16, duration: reduced ? 0.01 : 0.45, ease: "power2.in" }, 0)
+        .to(rootEl, { opacity: 0, duration: reduced ? 0.01 : 0.65, ease: "power2.inOut" }, reduced ? 0 : 0.2);
     };
     const tick = () => {
       if (exiting) return;
@@ -75,7 +95,12 @@ export default function Preloader({
       });
       if (nextStep !== step) {
         step = nextStep;
-        if (status.current) status.current.textContent = STEPS[step][1];
+        if (statusEl) {
+          statusEl.textContent = STEPS[step][1];
+          if (!reduced) {
+            gsap.fromTo(statusEl, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out", overwrite: true, clearProps: "transform,opacity" });
+          }
+        }
       }
       if (value >= 99.6) exit();
     };
@@ -83,7 +108,10 @@ export default function Preloader({
     tick();
     return () => {
       window.clearInterval(timer);
-      window.clearTimeout(finishTimer);
+      ambient?.kill();
+      exitTimeline?.kill();
+      if (statusEl) gsap.killTweensOf(statusEl);
+      ctx.revert();
     };
   }, []);
 
@@ -91,8 +119,8 @@ export default function Preloader({
     <div ref={root} className="preloader" role="status" aria-live="polite">
       <div className="preloader-aurora" aria-hidden="true" />
       <div className="preloader-grid" aria-hidden="true" />
-      <div className="preloader-content">
-        <div className="preloader-mark" aria-hidden="true">
+      <div ref={content} className="preloader-content">
+        <div ref={mark} className="preloader-mark" aria-hidden="true">
           <svg viewBox="0 0 48 48" fill="none">
             <defs>
               <linearGradient id="aura-loader-gradient" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
@@ -105,7 +133,11 @@ export default function Preloader({
             <path d="m20 15 14 9-14 9V15Z" fill="url(#aura-loader-gradient)" />
           </svg>
         </div>
-        <div className="preloader-wordmark">AURA</div>
+        <div className="preloader-wordmark" aria-label="AURA">
+          {"AURA".split("").map((letter, i) => (
+            <span key={i} data-loader-letter aria-hidden="true">{letter}</span>
+          ))}
+        </div>
         <div className="preloader-tagline">медиаплеер нового поколения</div>
         <div className="preloader-progress">
           <div className="preloader-track">

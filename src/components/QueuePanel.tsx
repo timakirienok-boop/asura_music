@@ -36,7 +36,7 @@ export default function QueuePanel() {
       // Layout positions avoid feedback from transformed bounding rectangles.
       const d = Math.max(-1.4, Math.min(1.4, (row.offsetTop + row.offsetHeight / 2 - mid) / half));
       const a = Math.abs(d);
-      row.style.transform = `perspective(900px) translateX(${(a * a * 18).toFixed(1)}px) rotateY(${(d * 18).toFixed(1)}deg) scale(${(1 - a * 0.1).toFixed(3)})`;
+      row.style.transform = `perspective(900px) translateX(${(a * a * 22).toFixed(1)}px) rotateY(${(d * 24).toFixed(1)}deg) scale(${(1 - a * 0.11).toFixed(3)})`;
       row.style.opacity = String(Math.max(0.22, 1 - a * 0.7).toFixed(2));
     }
   }, []);

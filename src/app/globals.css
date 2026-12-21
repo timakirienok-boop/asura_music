@@ -458,6 +458,10 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
   line-height: 1;
   letter-spacing: 0.34em;
 }
+.preloader-wordmark [data-loader-letter] {
+  display: inline-block;
+  transform-origin: 50% 100%;
+}
 .preloader-tagline {
   margin-top: 14px;
   color: rgba(255, 255, 255, 0.46);
@@ -614,8 +618,8 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
 
 /* ---------- queue perspective ---------- */
 .queue-tilt {
-  /* A gentle perspective curve, without rotating the whole ribbon out of alignment. */
-  transform: perspective(1200px) rotateY(14deg);
+  /* A slightly stronger perspective curve, still without a crooked Z-axis roll. */
+  transform: perspective(1200px) rotateY(22deg);
   transform-origin: left center;
 }
 
@@ -647,7 +651,7 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
 }
 .lyrics-caption {
   width: 100%;
-  max-width: 760px;
+  max-width: 420px;
   text-align: center;
 }
 .lyrics-lines {
@@ -665,19 +669,27 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
   color: #fff;
   cursor: pointer;
   pointer-events: auto;
-  font-family: var(--font-outfit), "Arial Black", sans-serif;
-  font-size: clamp(20px, 2.4vw, 34px);
-  font-weight: 800;
-  font-style: italic;
-  line-height: 1.18;
-  letter-spacing: -0.01em;
+  font-family: var(--font-caption), "Arial Narrow", sans-serif;
+  font-size: clamp(28px, 3.2vw, 46px);
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1.02;
+  letter-spacing: 0.015em;
   text-transform: uppercase;
   text-wrap: balance;
   overflow-wrap: normal;
   transform: none;
-  -webkit-text-stroke: 1.5px rgba(0, 0, 0, 0.92);
+  -webkit-text-stroke: 1.25px rgba(0, 0, 0, 0.92);
   paint-order: stroke fill;
-  text-shadow: 0 2px 0 #000, 0 0 8px #000;
+  text-shadow: 0 2px 0 #000, 0 0 9px rgba(0, 0, 0, 0.62);
+}
+.caption-row {
+  display: block;
+  max-width: 100%;
+}
+.caption-word {
+  display: inline-block;
+  transform-origin: 50% 100%;
 }
 .lyrics-empty {
   display: inline-block;
@@ -1009,9 +1021,9 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
   }
   .lyric-line-current {
     max-width: 88vw;
-    font-size: clamp(20px, 5.5vw, 28px);
-    line-height: 1.2;
-    -webkit-text-stroke-width: 1.25px;
+    font-size: clamp(25px, 6.5vw, 34px);
+    line-height: 1.04;
+    -webkit-text-stroke-width: 1.1px;
   }
   .lyrics-close {
     top: 3vh;
