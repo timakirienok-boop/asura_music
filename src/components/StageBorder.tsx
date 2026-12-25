@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { useStore } from "@/lib/store";
-import { getMusicLevels } from "@/lib/musicAnalysis";
+import { getAudioLevels } from "@/lib/equalizer";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const hsla = (hue: number, alpha: number) => `hsla(${((hue % 360) + 360) % 360}, 100%, 65%, ${alpha})`;
@@ -64,7 +64,7 @@ export default function StageBorder() {
       if (!width || !height) resize();
       const rootStyle = getComputedStyle(document.documentElement);
       const beat = clamp(Number(rootStyle.getPropertyValue("--beat")) || 0, 0, 1);
-      const levels = getMusicLevels();
+      const levels = getAudioLevels();
       const audioEnergy = levels ? clamp((levels.energy - 0.015) * 1.8, 0, 1) : 0;
       const energy = playing ? Math.max(beat, audioEnergy) : 0;
       const h = Number(rootStyle.getPropertyValue("--h")) || 330;

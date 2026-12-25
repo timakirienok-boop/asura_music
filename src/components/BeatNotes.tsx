@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useStore } from "@/lib/store";
 import { ytCtl } from "@/lib/ytplayer";
 import { tempoFor } from "@/lib/tempo";
-import { getMusicLevels } from "@/lib/musicAnalysis";
+import { getAudioLevels } from "@/lib/equalizer";
 import { NoteI } from "./icons";
 
 type Note = {
@@ -37,8 +37,10 @@ const freshState = (ytId = ""): BeatState => ({
 });
 
 /**
- * Beat engine: real audio onsets drive a single attack/decay envelope. If an iframe prevents
- * analysis, the same envelope is driven by the track's BPM/position grid instead of free time.
+ * Beat engine: real audio onsets (from the equalizer graph when it runs the same-origin stream)
+ * drive a single attack/decay envelope. The YouTube iframe itself cannot be analysed and never
+ * gets a second copy of the track, so otherwise the same envelope is driven by the track's
+ * BPM/position grid instead of free time.
  */
 export default function BeatNotes() {
   const current = useStore((s) => s.current);
@@ -112,7 +114,7 @@ export default function BeatNotes() {
         paint(state.current.envelope);
         return;
       }
-      const levels = getMusicLevels();
+      const levels = getAudioLevels();
       const now = performance.now();
 
       if (levels) {

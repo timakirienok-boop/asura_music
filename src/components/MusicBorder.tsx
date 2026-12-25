@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { useStore } from "@/lib/store";
-import { getMusicLevels } from "@/lib/musicAnalysis";
+import { getAudioLevels } from "@/lib/equalizer";
 
 type MusicBorderProps = {
   radius?: number;
@@ -83,7 +83,7 @@ export default function MusicBorder({ radius = 22, compact = false }: MusicBorde
 
       const rootStyle = getComputedStyle(document.documentElement);
       const beat = clamp(Number(rootStyle.getPropertyValue("--beat")) || 0, 0, 1);
-      const levels = getMusicLevels();
+      const levels = getAudioLevels();
       const audioEnergy = levels ? clamp((levels.energy - 0.015) * 1.8, 0, 1) : 0;
       const energy = playing ? Math.max(beat, audioEnergy) : 0;
       const h1 = Number(rootStyle.getPropertyValue("--h")) || 315;

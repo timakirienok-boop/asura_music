@@ -101,6 +101,7 @@ export default function BackgroundAudio() {
         errCount = 0;
         fail = null;
         useStore.setState({ bg: true, buffering: false });
+        ytCtl.pause(); // the stream is now the only sound source
       } finally {
         starting = false;
       }
@@ -134,6 +135,7 @@ export default function BackgroundAudio() {
         errCount = 0;
         fail = null;
         useStore.setState({ bg: true, buffering: false });
+        ytCtl.pause(); // the stream is now the only sound source
       });
       return true;
     }
@@ -281,6 +283,8 @@ export default function BackgroundAudio() {
     // progress while the stream carries the music (lock screen, Media Session)
     const tick = setInterval(() => {
       const s = st();
+      // One sound source at a time: a clip that (re)started while a stream plays is silenced here.
+      if ((bg || s.streamMode) && s.playerState === 1) ytCtl.pause();
       if (!(bg || s.streamMode) || starting) return;
       if (s.streamMode && s.streamKind === "sc") {
         // the official SoundCloud embed: only its progress is mirrored (its own events report end / errors)

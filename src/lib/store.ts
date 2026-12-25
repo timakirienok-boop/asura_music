@@ -444,6 +444,7 @@ export const useStore = create<State>((set, get) => ({
   /** No playable clip: the audio stream plays the track with the cover shown. */
   playStream: async (url, pos) => {
     const cur = get().current;
+    scStop(); // the SoundCloud embed and the plain stream must never sound together
     const ok = await bgPlay(url, pos ?? get().time);
     if (!ok) return false;
     if (get().current?.ytId !== cur?.ytId) {
@@ -458,10 +459,8 @@ export const useStore = create<State>((set, get) => ({
 
   /** No playable clip and no plain stream: the official SoundCloud embed plays the track with the cover shown. */
   playSc: async (trackUrl, pos) => {
-    if (get().eqProcessing) {
-      disableAudioProcessing();
-      bgPause();
-    }
+    if (get().eqProcessing) disableAudioProcessing();
+    bgPause(); // the plain stream and the SoundCloud embed must never sound together
     const cur = get().current;
     const ok = await scPlay(trackUrl, pos ?? get().time);
     if (!ok) return false;

@@ -77,6 +77,15 @@ export function createPlayer(
   h: { onState: (state: number) => void; onError: (code: number) => void; onReady: () => void },
 ) {
   if (!window.YT?.Player) return;
+  // Only one player may exist: a leftover instance keeps its own audio playing, so the same
+  // track would be heard twice (slightly out of sync) after a remount.
+  if (ytCtl.player) {
+    try {
+      ytCtl.player.destroy?.();
+    } catch {}
+    ytCtl.player = null;
+    ytCtl.ready = false;
+  }
   ytCtl.player = new window.YT.Player(el, {
     width: "100%",
     height: "100%",

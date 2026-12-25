@@ -31,6 +31,10 @@ async function restoreSource(original: {
   } else if (original.streamMode && original.streamUrl) {
     await store.playStream(original.streamUrl, position);
   } else {
+    // The clip becomes the sound source again — the stream that was started for the equalizer
+    // must stop first, otherwise the track keeps playing twice (clip + stream, slightly offset).
+    bgPause();
+    scPause();
     useStore.setState({
       streamMode: false,
       streamKind: "audio",
