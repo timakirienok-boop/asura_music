@@ -58,8 +58,9 @@ export default function StageBorder() {
 
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
-      // Keep the travelling highlight smooth, but do not repaint a static paused frame at 60 fps.
-      if (now - last < (playing ? 50 : 400) || document.hidden) return;
+      // Paused or hidden: the frame fades out with the edge light, so there is nothing to paint —
+      // the loop keeps its hands off the CPU until the music is back.
+      if (!playing || document.hidden || now - last < 45) return;
       last = now;
       if (!width || !height) resize();
       const rootStyle = getComputedStyle(document.documentElement);

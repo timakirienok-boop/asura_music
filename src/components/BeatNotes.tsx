@@ -64,8 +64,13 @@ export default function BeatNotes() {
     if (!playing || !current) {
       state.current = freshState();
       paint(0);
+      // paused → the light eases to a stop; nothing loaded → only a faint standby lamp stays on
+      root.style.setProperty("--lit", current ? "0" : "0.16");
+      delete root.dataset.lit;
       return;
     }
+    root.style.setProperty("--lit", "1");
+    root.dataset.lit = "1";
     if (state.current.ytId !== current.ytId) state.current = freshState(current.ytId);
     const mobile = window.innerWidth < 640;
 

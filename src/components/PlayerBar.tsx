@@ -71,6 +71,7 @@ export default function PlayerBar() {
   const titleRef = useRef<HTMLDivElement>(null);
   const playBtn = useRef<HTMLButtonElement>(null);
   const isLiked = current ? !!liked[current.ytId] : false;
+  const [idle, setIdle] = useState(false);
 
   useEffect(() => {
     if (!titleRef.current || !current) return;
@@ -81,9 +82,32 @@ export default function PlayerBar() {
     if (playBtn.current) gsap.fromTo(playBtn.current, { scale: 0.8 }, { scale: 1, duration: 0.5, ease: "back.out(3)" });
   }, [playing]);
 
+  // "A player bar that stays out of the way": it steps back while you just listen,
+  // and comes back the moment the pointer (or a key) touches the app.
+  useEffect(() => {
+    let timer = 0;
+    const arm = () => {
+      window.clearTimeout(timer);
+      setIdle(false);
+      timer = window.setTimeout(() => setIdle(true), 5000);
+    };
+    arm();
+    window.addEventListener("pointermove", arm, { passive: true });
+    window.addEventListener("pointerdown", arm, { passive: true });
+    window.addEventListener("wheel", arm, { passive: true });
+    window.addEventListener("keydown", arm);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointermove", arm);
+      window.removeEventListener("pointerdown", arm);
+      window.removeEventListener("wheel", arm);
+      window.removeEventListener("keydown", arm);
+    };
+  }, []);
+
   return (
     <div data-intro id="bar" className="fixed bottom-4 left-1/2 z-30 w-[min(1000px,95vw)] -translate-x-1/2 sm:bottom-6">
-      <div className="glass-strong music-player relative isolate flex items-center gap-1.5 rounded-[28px] px-2.5 py-2.5 sm:gap-2 sm:px-3" style={{ boxShadow: "0 30px 80px -20px hsl(var(--h) 100% 50% / .5), 0 0 calc(14px + var(--beat) * 30px) hsl(var(--h) 100% 55% / calc(.18 + var(--beat) * .38)), inset 0 0 0 calc(1px + var(--beat) * 1px) hsl(var(--h) 100% 65% / calc(.12 + var(--beat) * .35)), inset 0 1px 0 rgba(255,255,255,.2)" }}>
+      <div className={`glass-strong music-player bar-glass relative isolate flex items-center gap-1.5 rounded-[28px] px-2.5 py-2.5 sm:gap-2 sm:px-3${idle ? " bar-idle" : ""}`} style={{ boxShadow: "0 30px 80px -20px hsl(var(--h) 100% 50% / .5), 0 0 calc(14px + var(--beat) * 30px) hsl(var(--h) 100% 55% / calc(.18 + var(--beat) * .38)), inset 0 0 0 calc(1px + var(--beat) * 1px) hsl(var(--h) 100% 65% / calc(.12 + var(--beat) * .35)), inset 0 1px 0 rgba(255,255,255,.2)" }}>
         <MusicBorder radius={28} compact />
         <button aria-label="Источник" className="bar-src hit shrink-0 rounded-2xl p-1.5" onClick={() => useStore.setState((st) => ({ sourceMenu: !st.sourceMenu, profileOpen: false, panel: st.sourceMenu ? st.panel : st.panel === "import" ? null : st.panel }))}>
           <BrandIcon id="youtube" size={30} />

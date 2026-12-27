@@ -10,6 +10,8 @@ import Preloader from "./Preloader";
 import Stage from "./Stage";
 import Clock from "./Clock";
 import AlbumCard from "./AlbumCard";
+import CoverFlow from "./CoverFlow";
+import AppIcon from "./AppIcon";
 import QueuePanel from "./QueuePanel";
 import PlayerBar from "./PlayerBar";
 import SourceMenu from "./SourceMenu";
@@ -236,6 +238,7 @@ export default function App() {
       <TopBar />
       <Clock />
       <AlbumCard />
+      <CoverFlow />
       <QueuePanel />
 
       {(panel || sourceMenu || profileOpen) && <div className="fixed inset-0 z-[28]" onClick={() => useStore.setState({ panel: null, sourceMenu: false, profileOpen: false })} />}
@@ -252,6 +255,7 @@ export default function App() {
       <Toast />
 
       <BackgroundAudio />
+      <AppIcon />
 
       {intro && <Preloader progress={progress} onReveal={reveal} onDone={onDone} />}
     </div>
