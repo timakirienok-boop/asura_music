@@ -240,7 +240,8 @@ export default function App() {
     const root = document.documentElement;
     root.classList.toggle("desk-clear", clearDesk);
     root.classList.toggle("no-light", !edgeLight);
-  }, [clearDesk, edgeLight]);
+    root.classList.toggle("has-track", !!current);
+  }, [clearDesk, edgeLight, current]);
 
   return (
     <div ref={root} className="pre-intro">

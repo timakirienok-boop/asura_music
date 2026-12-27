@@ -1630,3 +1630,19 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
     font-size: clamp(24px, 7vw, 40px);
   }
 }
+
+/* the reference desktop player has no top bar: it steps away while a song plays
+   and comes back the moment the pointer reaches the top of the screen */
+@media (min-width: 1024px) {
+  .has-track #top {
+    opacity: 0;
+    transition: opacity 420ms var(--ease);
+  }
+  .has-track #top:hover,
+  .has-track #top:focus-within {
+    opacity: 1;
+  }
+  .lyrics-close {
+    top: 11vh;
+  }
+}
