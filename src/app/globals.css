@@ -1272,6 +1272,8 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
   background: rgba(255, 255, 255, 0.08);
 }
 .cp-row.is-active {
+  position: relative;
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 14px 34px -18px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.18);
@@ -1280,6 +1282,18 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
 }
 .cp-row.is-active .cp-row-t {
   color: var(--hot-soft);
+}
+/* the hot accent bar the reference puts on the playing row */
+.cp-row.is-active::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 2.5px;
+  border-radius: 999px;
+  background: var(--hot-soft);
+  box-shadow: 0 0 12px hsl(var(--hot) 100% 62% / 0.8);
 }
 .cp-row-t {
   font-size: 12.5px;
