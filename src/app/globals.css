@@ -1411,6 +1411,17 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.cf-note {
+  margin-top: 3px;
+  overflow: hidden;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--hot-soft);
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 .cf-dots {
   position: absolute;
   left: 50%;
@@ -1549,6 +1560,24 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
 }
 .pill-progress:hover {
   height: 5px;
+}
+.pill-time {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.9);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease);
+  white-space: nowrap;
+}
+.pill-progress-wrap:hover .pill-time {
+  opacity: 1;
 }
 
 /* ---------- karaoke lyrics: heavy serif, the sung word in yellow ---------- */

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import type { Track } from "@/lib/types";
 import { Cover } from "./ui";
+import { tempoFor } from "@/lib/tempo";
 
 type Album = { key: string; title: string; sub: string; cover: string; tracks: Track[] };
 
@@ -17,6 +18,9 @@ export default function CoverFlow() {
   const catalog = useStore((s) => s.catalog);
   const play = useStore((s) => s.play);
   const lyricsOpen = useStore((s) => s.lyricsOpen);
+  const streamMode = useStore((s) => s.streamMode);
+  const streamKind = useStore((s) => s.streamKind);
+  const coverOnly = useStore((s) => s.coverOnly);
   const [fan, setFan] = useState<{ key: string; offset: number }>({ key: "", offset: 0 });
 
   const albums = useMemo<Album[]>(() => {
@@ -93,6 +97,18 @@ export default function CoverFlow() {
             <div className="cf-cap">
               <div className="cf-title">{album.title}</div>
               <div className="cf-sub">{album.sub}</div>
+              {active && current && (
+                <div className="cf-note">
+                  {streamMode
+                    ? streamKind === "sc"
+                      ? "Видео недоступно — SoundCloud"
+                      : "Видео недоступно — аудио"
+                    : coverOnly
+                      ? "Клипа нет — обложка"
+                      : `♪ ${tempoFor(current)} BPM`}
+                  {!streamMode && coverOnly ? ` · ♪ ${tempoFor(current)} BPM` : ""}
+                </div>
+              )}
             </div>
           </button>
         );

@@ -22,6 +22,7 @@ import {
   RepeatI,
   ShuffleI,
   SlidersI,
+  WaveI,
   VolumeI,
 } from "./icons";
 
@@ -40,9 +41,10 @@ function Progress() {
   };
 
   return (
+    <div className="pill-progress-wrap relative mt-1.5">
     <div
       ref={bar}
-      className="pill-progress mt-1.5 touch-none"
+      className="pill-progress touch-none"
       title={`${fmtTime(time)} / ${fmtTime(duration)}`}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -55,6 +57,11 @@ function Progress() {
       }}
     >
       <span style={{ width: `${frac * 100}%` }} />
+    </div>
+      {/* the reference has no numbers on the line — they show on hover instead of disappearing */}
+      <span className="pill-time">
+        {fmtTime(drag != null ? drag * duration : time)} / {fmtTime(duration)}
+      </span>
     </div>
   );
 }
@@ -154,6 +161,14 @@ export default function PlayerBar() {
           </div>
         </div>
 
+        <button
+          aria-label="Моя волна"
+          title="Моя волна"
+          className={`pill-btn hide-sm ${s.waveActive || (s.panel === "home" && s.homeView.kind === "wave") ? "on" : ""}`}
+          onClick={() => s.openHome({ kind: "wave" })}
+        >
+          <WaveI size={17} />
+        </button>
         <button aria-label="Нравится" className={`pill-btn ${isLiked ? "on" : ""}`} onClick={() => current && s.toggleLike(current)}>
           {isLiked ? <HeartFillI size={17} /> : <HeartI size={17} />}
         </button>
