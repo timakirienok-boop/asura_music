@@ -1669,7 +1669,7 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
 .k-line {
   font-family: var(--font-caption), "Arial Narrow", sans-serif;
   font-weight: 700;
-  font-size: clamp(28px, 3.6vw, 54px);
+  font-size: clamp(30px, 4vw, 60px);
   line-height: 1.02;
   letter-spacing: 0.01em;
   color: #fff;
@@ -1679,11 +1679,11 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
 }
 .k-line.is-next {
   opacity: 0.4;
-  font-size: clamp(19px, 2.2vw, 33px);
+  font-size: clamp(16px, 1.9vw, 27px);
 }
 .k-line.is-prev {
-  opacity: 0.28;
-  font-size: clamp(19px, 2.2vw, 33px);
+  opacity: 0.3;
+  font-size: clamp(16px, 1.9vw, 27px);
 }
 .k-word {
   display: inline-block;
