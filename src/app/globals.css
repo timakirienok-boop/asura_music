@@ -1343,17 +1343,19 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
   top: 48%;
   z-index: 11;
   width: min(1180px, 96vw);
-  height: 300px;
+  height: clamp(230px, 33vh, 300px);
   transform: translate(-50%, -50%);
   pointer-events: none;
   perspective: 1600px;
+  /* the fan tightens on smaller desktops instead of running into the playlist column */
+  --cf-gap: clamp(84px, 8.8vw, 124px);
   perspective-origin: 50% 42%;
 }
 .cf-card {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 164px;
+  width: clamp(110px, 11.6vw, 164px);
   padding: 5px 5px 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
@@ -1372,7 +1374,7 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
   transform-style: preserve-3d;
 }
 .cf-card.is-active {
-  width: 184px;
+  width: clamp(126px, 13vw, 184px);
   background: rgba(16, 13, 18, 0.72);
   border-color: rgba(255, 255, 255, 0.2);
   cursor: default;
