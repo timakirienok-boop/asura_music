@@ -7,6 +7,7 @@ import { fmtTime } from "@/lib/types";
 import { Cover } from "./ui";
 import {
   BrandIcon,
+  DotsI,
   HeartFillI,
   HeartI,
   HomeI,
@@ -20,6 +21,7 @@ import {
   PrevI,
   Repeat1I,
   RepeatI,
+  SearchI,
   ShuffleI,
   SlidersI,
   WaveI,
@@ -73,6 +75,7 @@ export default function PlayerBar() {
   const playBtn = useRef<HTMLButtonElement>(null);
   const isLiked = current ? !!liked[current.ytId] : false;
   const [idle, setIdle] = useState(false);
+  const [menu, setMenu] = useState(false);
   const clear = useUi((u) => u.clear);
 
   useEffect(() => {
@@ -106,6 +109,16 @@ export default function PlayerBar() {
       window.removeEventListener("keydown", arm);
     };
   }, []);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => {
+      if ((e.target as HTMLElement | null)?.closest?.(".pill-menu, [aria-label=\"Ещё\"]")) return;
+      setMenu(false);
+    };
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [menu]);
 
   const soundcloud = current?.source === "soundcloud" || s.streamKind === "sc";
 
@@ -161,6 +174,9 @@ export default function PlayerBar() {
           </div>
         </div>
 
+        <button aria-label="Нравится" className={`pill-btn ${isLiked ? "on" : ""}`} onClick={() => current && s.toggleLike(current)}>
+          {isLiked ? <HeartFillI size={17} /> : <HeartI size={17} />}
+        </button>
         <button
           aria-label="Моя волна"
           title="Моя волна"
@@ -169,17 +185,26 @@ export default function PlayerBar() {
         >
           <WaveI size={17} />
         </button>
-        <button aria-label="Нравится" className={`pill-btn ${isLiked ? "on" : ""}`} onClick={() => current && s.toggleLike(current)}>
-          {isLiked ? <HeartFillI size={17} /> : <HeartI size={17} />}
-        </button>
+        <div className="relative flex items-center">
+          <button aria-label="Ещё" className={`pill-btn hide-sm ${menu ? "on" : ""}`} onClick={() => setMenu((v) => !v)}>
+            <DotsI size={17} />
+          </button>
+          {menu && (
+            <div className="pill-menu" role="menu">
+              <button role="menuitem" onClick={() => { setMenu(false); s.setPanel("home"); }}>
+                <HomeI size={15} /> Библиотека
+              </button>
+              <button role="menuitem" onClick={() => { setMenu(false); s.setPanel("search"); }}>
+                <SearchI size={15} /> Поиск
+              </button>
+              <button role="menuitem" onClick={() => { setMenu(false); s.setPanel("import"); }}>
+                <LinkI size={15} /> Перенос музыки
+              </button>
+            </div>
+          )}
+        </div>
         <button aria-label="Текст песни" className={`pill-btn hide-sm ${s.lyricsOpen ? "on" : ""}`} onClick={() => s.setLyrics(!s.lyricsOpen)}>
           <LyricsI size={17} />
-        </button>
-        <button aria-label="Библиотека" className={`pill-btn hide-sm ${s.panel === "home" ? "on" : ""}`} onClick={() => s.setPanel("home")}>
-          <HomeI size={17} />
-        </button>
-        <button aria-label="Перенос музыки" className={`pill-btn hide-md ${s.panel === "import" ? "on" : ""}`} onClick={() => s.setPanel("import")}>
-          <LinkI size={17} />
         </button>
         <button aria-label="Эквалайзер" className={`pill-btn hide-md ${s.panel === "equalizer" ? "on" : ""}`} onClick={() => s.setPanel("equalizer")}>
           <SlidersI size={17} />

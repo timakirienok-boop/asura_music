@@ -73,7 +73,7 @@ export default function CoverFlow() {
   }
 
   return (
-    <div className="cf" aria-label={`Альбомы ${current.artist}`}>
+    <div className={`cf${lyricsOpen ? " is-lyrics" : ""}`} aria-label={`Альбомы ${current.artist}`}>
       {cards.map(({ album, d }) => {
         const abs = Math.abs(d);
         const active = d === 0;
@@ -83,7 +83,10 @@ export default function CoverFlow() {
             type="button"
             className={`cf-card${active ? " is-active" : ""}`}
             style={{
-              transform: `translate(-50%, -50%) translateX(calc(${d} * var(--cf-gap))) translateZ(${-abs * 92}px) rotateY(${d * -22}deg) scale(${1 - abs * 0.06})`,
+              transform: active && lyricsOpen
+                ? // with the words on, the fan folds down to one card beside the lyrics
+                  "translate(-50%, -50%) translateX(calc(var(--cf-w) * -0.13))"
+                : `translate(-50%, -50%) translateX(calc(${d} * var(--cf-gap))) translateZ(${-abs * 92}px) rotateY(${d * -22}deg) scale(${1 - abs * 0.08})`,
               zIndex: 30 - abs,
               opacity: Math.max(0.3, 1 - abs * 0.13),
             }}
