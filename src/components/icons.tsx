@@ -104,6 +104,25 @@ export const ListI = mk(
     <circle cx="3.5" cy="18" r="1" fill="currentColor" />
   </g>,
 );
+export const DotsI = mk(
+  <g fill="currentColor">
+    <circle cx="5" cy="12" r="1.7" />
+    <circle cx="12" cy="12" r="1.7" />
+    <circle cx="19" cy="12" r="1.7" />
+  </g>,
+);
+export const MoonI = mk(<path {...stroke} d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />);
+export const CompressI = mk(
+  <g {...stroke}>
+    <path d="M9 4v5H4M15 20v-5h5M20 9h-5V4M4 15h5v5" />
+  </g>,
+);
+export const SearchPlusI = mk(
+  <g {...stroke}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4.5 4.5" />
+  </g>,
+);
 export const CloseI = mk(
   <g {...stroke}>
     <path d="M18 6 6 18M6 6l12 12" />

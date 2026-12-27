@@ -21,11 +21,11 @@ export default function Clock() {
 
   // A static colon avoids a perpetual GSAP tween on every frame of the player.
   return (
-    <div data-intro id="clock" className="pointer-events-none fixed inset-x-0 top-[3.5vh] z-10 text-center select-none">
-      <div className="mb-1 text-[13px] font-medium tracking-[0.22em] text-white/80 uppercase sm:text-[15px]" style={{ textShadow: "0 2px 14px rgba(0,0,0,.6)" }}>
+    <div data-intro id="clock" className="pointer-events-none fixed inset-x-0 top-[3.4vh] z-10 text-center select-none">
+      <div className="clock-date mb-2 text-[11px] font-medium uppercase sm:text-[12.5px]" style={{ textShadow: "0 2px 14px rgba(0,0,0,.6)" }}>
         {date}
       </div>
-      <div className="clock font-display flex items-center justify-center" style={{ fontSize: "clamp(110px, 25vh, 270px)" }}>
+      <div className="clock font-display flex items-center justify-center" style={{ fontSize: "clamp(88px, 19vh, 214px)" }}>
         <span>{h}</span>
         <span className="mx-[0.03em] -translate-y-[0.04em] text-[0.55em] opacity-70">:</span>
         <span>{m}</span>

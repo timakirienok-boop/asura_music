@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useStore } from "@/lib/store";
+import { useUi } from "@/lib/ui";
 import { loadYouTubeAPI, ytCtl } from "@/lib/ytplayer";
 import { keepAlive, mountKeepAlive } from "@/lib/keepalive";
 import { useKeyboardInset } from "@/lib/keyboard";
@@ -9,8 +10,8 @@ import BackgroundAudio from "@/lib/bgaudio";
 import Preloader from "./Preloader";
 import Stage from "./Stage";
 import Clock from "./Clock";
-import AlbumCard from "./AlbumCard";
 import CoverFlow from "./CoverFlow";
+import DockButtons from "./DockButtons";
 import AppIcon from "./AppIcon";
 import QueuePanel from "./QueuePanel";
 import PlayerBar from "./PlayerBar";
@@ -232,13 +233,22 @@ export default function App() {
     document.title = current ? `${current.title} — ${current.artist}` : "AURA — медиаплеер";
   }, [current]);
 
+  // stage switches from the round glass buttons: clear the desk / turn the edge light off
+  const clearDesk = useUi((u) => u.clear);
+  const edgeLight = useUi((u) => u.light);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("desk-clear", clearDesk);
+    root.classList.toggle("no-light", !edgeLight);
+  }, [clearDesk, edgeLight]);
+
   return (
     <div ref={root} className="pre-intro">
       <Stage />
       <TopBar />
       <Clock />
-      <AlbumCard />
       <CoverFlow />
+      <DockButtons />
       <QueuePanel />
 
       {(panel || sourceMenu || profileOpen) && <div className="fixed inset-0 z-[28]" onClick={() => useStore.setState({ panel: null, sourceMenu: false, profileOpen: false })} />}

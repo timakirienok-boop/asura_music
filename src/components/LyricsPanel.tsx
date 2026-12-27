@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useStore } from "@/lib/store";
 import { activeLine, type LyricLine } from "@/lib/lyrics";
@@ -11,78 +11,44 @@ type State = { ytId: string; data: Data };
 const NONE: Data = { found: false, synced: false, lines: [] };
 const memo = new Map<string, Data>();
 
-/** Keep captions compact and stack short phrases like the reference, without changing seek times. */
-function captionGroups(text: string): string[][] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length <= 1) return words.length ? [words] : [];
-  if (words.length <= 3) return words.map((word) => [word]);
-
-  const lineCount = Math.min(3, Math.max(2, Math.ceil(words.length / 3)));
-  const base = Math.floor(words.length / lineCount);
-  const extra = words.length % lineCount;
-  let cursor = 0;
-  return Array.from({ length: lineCount }, (_, row) => {
-    const count = base + (row < extra ? 1 : 0);
-    const group = words.slice(cursor, cursor + count);
-    cursor += count;
-    return group;
-  });
-}
-
-function CaptionLine({ text, onSeek }: { text: string; onSeek: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const groups = captionGroups(text);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const words = el.querySelectorAll<HTMLElement>("[data-caption-word]");
-    if (!words.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tween = gsap.fromTo(
-      words,
-      { opacity: 0, y: 14, rotate: 1.5 },
-      {
-        opacity: 1,
-        y: 0,
-        rotate: 0,
-        duration: 0.42,
-        stagger: 0.035,
-        ease: "power3.out",
-        clearProps: "transform,opacity",
-      },
-    );
-    return () => {
-      tween.kill();
-      gsap.set(words, { clearProps: "all" });
-    };
-  }, [text]);
-
+/** One line of karaoke: the word being sung right now is the only yellow one. */
+function Line({ text, onWord }: { text: string; onWord: number }) {
+  const words = text.split(/\s+/).filter(Boolean);
   return (
-    <button
-      ref={ref}
-      type="button"
-      className="lyric-line-current"
-      onClick={onSeek}
-      aria-label="Перейти к этой строке"
-    >
-      {groups.map((group, rowIndex) => (
-        <Fragment key={rowIndex}>
-          <span className="caption-row">
-            {group.map((word, wordIndex) => (
-              <Fragment key={`${rowIndex}-${wordIndex}`}>
-                <span data-caption-word className="caption-word">{word}</span>
-                {wordIndex < group.length - 1 ? " " : null}
-              </Fragment>
-            ))}
-          </span>
-          {rowIndex < groups.length - 1 ? " " : null}
-        </Fragment>
+    <>
+      {words.map((word, i) => (
+        <span key={`${word}-${i}`} className={`k-word${i === onWord ? " is-on" : ""}`}>
+          {word}
+          {i < words.length - 1 ? " " : ""}
+        </span>
       ))}
-    </button>
+    </>
   );
 }
 
-/** Stacked, condensed video-style captions with a soft word-by-word entrance. */
+function RisingLine({ text, cls, onWord }: { text: string; cls: string; onWord?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !cls.includes("is-now")) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const tween = gsap.fromTo(
+      el,
+      { y: 26, opacity: 0, filter: "blur(6px)" },
+      { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.6, ease: "expo.out", clearProps: "filter" },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [text, cls]);
+  return (
+    <div ref={ref} className={`k-line ${cls}`}>
+      {onWord == null ? text : <Line text={text} onWord={onWord} />}
+    </div>
+  );
+}
+
+/** Synced lyrics, right on time: heavy serif lines that rise one by one, word in yellow. */
 export default function LyricsPanel() {
   const open = useStore((s) => s.lyricsOpen);
   const current = useStore((s) => s.current);
@@ -121,7 +87,6 @@ export default function LyricsPanel() {
   const loading = !!track && !data;
   const lines = data?.lines ?? [];
   const idx = activeLine(lines, time);
-  const currentLine = lines[idx >= 0 ? idx : 0];
   const message = !track
     ? "Включите трек — и здесь появятся слова"
     : loading
@@ -132,26 +97,29 @@ export default function LyricsPanel() {
           ? "Инструментал — слов нет"
           : "";
 
+  const now = lines[idx >= 0 ? idx : -1];
+  const nextLine = lines[idx + 1];
+  const prevLine = idx > 0 ? lines[idx - 1] : undefined;
+  // word-level timing: the words of a line are spread evenly until the next line starts
+  const span = now ? Math.max(0.6, (nextLine?.t ?? now.t + 4) - now.t) : 1;
+  const wordsNow = now ? now.text.split(/\s+/).filter(Boolean).length : 0;
+  const onWord = now ? Math.min(wordsNow - 1, Math.floor(((time - now.t) / span) * wordsNow)) : -1;
+
   return (
-    <div className="lyrics-overlay" aria-live="polite">
-      <button className="icon-btn lyrics-close" onClick={() => setLyrics(false)} aria-label="Закрыть субтитры">
+    <div className="karaoke" aria-live="polite">
+      <button className="icon-btn lyrics-close" onClick={() => setLyrics(false)} aria-label="Закрыть текст">
         <CloseI size={16} />
       </button>
-      <div className="lyrics-caption-wrap">
-        <div className="lyrics-caption">
-          {message || !currentLine ? (
-            <div className="lyrics-empty">{message || "Слова скоро появятся"}</div>
-          ) : (
-            <div className="lyrics-lines">
-              <CaptionLine
-                key={`${currentLine.t}-${currentLine.text}`}
-                text={currentLine.text}
-                onSeek={() => useStore.getState().seek(currentLine.t)}
-              />
-            </div>
-          )}
-        </div>
-      </div>
+
+      {message || !now ? (
+        <div className="k-empty">{message || "Слова скоро появятся"}</div>
+      ) : (
+        <>
+          {prevLine && <RisingLine text={prevLine.text} cls="is-prev" />}
+          <RisingLine key={`${now.t}-${now.text}`} text={now.text} cls="is-now" onWord={onWord} />
+          {nextLine && <RisingLine key={`${nextLine.t}-${nextLine.text}`} text={nextLine.text} cls="is-next" />}
+        </>
+      )}
     </div>
   );
 }

@@ -1,24 +1,23 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import type { Track } from "@/lib/types";
 import { Cover } from "./ui";
 
-const MAX = 7; // odd window → exactly one album sits in the light
-
-type Album = { key: string; title: string; cover: string; tracks: Track[] };
+type Album = { key: string; title: string; sub: string; cover: string; tracks: Track[] };
 
 const albumKey = (t: Track) => (t.album || "").trim() || `single:${t.ytId}`;
 
 /**
  * The glass cover flow of the reference desktop player: the artist's albums fanned out in
- * perspective, the album you are hearing in the middle. Click a neighbour and it starts playing.
+ * perspective, the album you are hearing straight in the middle, pagination dots underneath.
  */
 export default function CoverFlow() {
   const current = useStore((s) => s.current);
   const catalog = useStore((s) => s.catalog);
   const play = useStore((s) => s.play);
   const lyricsOpen = useStore((s) => s.lyricsOpen);
+  const [fan, setFan] = useState<{ key: string; offset: number }>({ key: "", offset: 0 });
 
   const albums = useMemo<Album[]>(() => {
     if (!current) return [];
@@ -28,40 +27,61 @@ export default function CoverFlow() {
       const key = albumKey(t);
       const hit = byAlbum.get(key);
       if (hit) hit.tracks.push(t);
-      else byAlbum.set(key, { key, title: (t.album || "").trim() || t.title, cover: t.cover, tracks: [t] });
+      else
+        byAlbum.set(key, {
+          key,
+          title: (t.album || "").trim() || t.title,
+          sub: t.artist,
+          cover: t.cover,
+          tracks: [t],
+        });
     }
     const all = [...byAlbum.values()];
-    if (all.length < 3) return [];
-    const at = Math.max(0, all.findIndex((a) => a.key === albumKey(current)));
-    // a symmetric window around the playing album so the flow never jumps on a track change
-    const half = Math.floor(MAX / 2);
-    const out: Album[] = [];
-    for (let d = -half; d <= half; d++) {
-      const a = all[at + d];
-      if (a) out.push(a);
+    const here = albumKey(current);
+    // an imported / streamed track may not be in the catalogue — it still deserves a card
+    if (!all.some((a) => a.key === here)) {
+      all.unshift({
+        key: here,
+        title: (current.album || "").trim() || current.title,
+        sub: current.artist,
+        cover: current.cover,
+        tracks: [current],
+      });
     }
-    return out;
+    return all;
   }, [catalog, current]);
 
-  // the subtitles overlay owns the lower half of the screen — the flow steps aside
-  if (!current || albums.length < 3 || lyricsOpen) return null;
-  const mid = (albums.length - 1) / 2;
+  const here = current ? albumKey(current) : "";
+  const hereIdx = Math.max(0, albums.findIndex((a) => a.key === here));
+
+  // The fan re-centres on whatever is playing. The offset is remembered together with the
+  // album it was browsed from, so a new track silently resets it — no effect, no cascade.
+  const offset = fan.key === here ? fan.offset : 0;
+  const centre = Math.min(albums.length - 1, Math.max(0, hereIdx + offset));
+
+  if (!current || !albums.length || lyricsOpen) return null;
+
+  const span = 3; // three cards on each side, like the reference fan
+  const cards: { album: Album; d: number }[] = [];
+  for (let d = -span; d <= span; d++) {
+    const album = albums[centre + d];
+    if (album) cards.push({ album, d });
+  }
 
   return (
-    <div className="cover-flow" aria-label={`Альбомы ${current.artist}`}>
-      {albums.map((album, i) => {
-        const d = i - mid;
+    <div className="cf" aria-label={`Альбомы ${current.artist}`}>
+      {cards.map(({ album, d }) => {
         const abs = Math.abs(d);
-        const active = abs < 0.5;
+        const active = d === 0;
         return (
           <button
             key={album.key}
             type="button"
-            className={`cover-flow-item${active ? " is-active" : ""}`}
+            className={`cf-card${active ? " is-active" : ""}`}
             style={{
-              transform: `translate(-50%, -50%) translateX(${d * 98}px) translateZ(${-Math.round(abs) * 54}px) rotateY(${d * -26}deg) scale(${1 - abs * 0.08})`,
-              zIndex: 20 - Math.round(abs),
-              opacity: 1 - abs * 0.2,
+              transform: `translate(-50%, -50%) translateX(${d * 124}px) translateZ(${-abs * 92}px) rotateY(${d * -22}deg) scale(${1 - abs * 0.06})`,
+              zIndex: 30 - abs,
+              opacity: Math.max(0.3, 1 - abs * 0.13),
             }}
             onClick={() => {
               if (!active) play(album.tracks, 0);
@@ -69,11 +89,28 @@ export default function CoverFlow() {
             aria-label={active ? `${album.title} — играет` : `Играть ${album.title}`}
             tabIndex={active ? -1 : 0}
           >
-            <Cover src={album.cover} seed={album.title} className="h-full w-full" rounded="rounded-[14px]" />
-            <span className="cover-flow-label">{album.title}</span>
+            <Cover src={album.cover} seed={album.title} className="cf-art" rounded="rounded-[10px]" />
+            <div className="cf-cap">
+              <div className="cf-title">{album.title}</div>
+              <div className="cf-sub">{album.sub}</div>
+            </div>
           </button>
         );
       })}
+
+      {albums.length > 1 && (
+        <div className="cf-dots">
+          {albums.map((a, i) => (
+            <button
+              key={a.key}
+              type="button"
+              className={`cf-dot${i === centre ? " is-on" : ""}`}
+              onClick={() => setFan({ key: here, offset: i - hereIdx })}
+              aria-label={a.title}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

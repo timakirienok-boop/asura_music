@@ -111,12 +111,19 @@ export default function Stage() {
     <>
       <div className="fixed inset-0 z-0 overflow-hidden bg-[#05040a]" data-intro>
         {/* Static radial gradients keep the ambience without animating huge blurred layers. */}
-        <div className="amb absolute -left-[10%] top-[5%] h-[60vmax] w-[60vmax] rounded-full opacity-45" style={{ background: "radial-gradient(circle,hsl(var(--h) 95% 55%),transparent 68%)" }} />
-        <div className="amb absolute -right-[10%] top-[30%] h-[55vmax] w-[55vmax] rounded-full opacity-40" style={{ background: "radial-gradient(circle,hsl(var(--h2) 95% 52%),transparent 68%)" }} />
-        <div className="amb absolute bottom-[-20%] left-[25%] h-[50vmax] w-[50vmax] rounded-full opacity-30" style={{ background: "radial-gradient(circle,hsl(calc(var(--h2) + 40) 95% 50%),transparent 68%)" }} />
+        <div className="amb absolute -left-[10%] top-[5%] h-[60vmax] w-[60vmax] rounded-full opacity-25" style={{ background: "radial-gradient(circle,hsl(var(--h) 95% 55%),transparent 68%)" }} />
+        <div className="amb absolute -right-[10%] top-[30%] h-[55vmax] w-[55vmax] rounded-full opacity-22" style={{ background: "radial-gradient(circle,hsl(var(--h2) 95% 52%),transparent 68%)" }} />
+        <div className="amb absolute bottom-[-20%] left-[25%] h-[50vmax] w-[50vmax] rounded-full opacity-18" style={{ background: "radial-gradient(circle,hsl(calc(var(--h2) + 40) 95% 50%),transparent 68%)" }} />
         {current?.cover && (
+          // the wallpaper of the reference: the artwork itself, crisp, dimmed under the glass
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={current.ytId} src={current.cover} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-30 blur-2xl" />
+          <img
+            key={current.ytId}
+            src={current.cover}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover opacity-75"
+            style={{ filter: "brightness(.52) saturate(1.06)" }}
+          />
         )}
       </div>
 

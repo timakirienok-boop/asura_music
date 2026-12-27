@@ -187,14 +187,7 @@ export default function BeatNotes() {
     };
   }, [playing, current, bpm, beatLen]);
 
-  if (!current) return null;
-  return (
-    <>
-      {notes.map((n) => (
-        <span key={n.id} className="beat-note" style={n.style} aria-hidden>
-          <NoteI size={n.size} />
-        </span>
-      ))}
-    </>
-  );
+  // The reference player has no flying notes: the edge light and its sparkles are the
+  // reaction to the beat. The engine still runs (it is what feeds --beat and --lit).
+  return null;
 }

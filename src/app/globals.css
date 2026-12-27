@@ -8,9 +8,16 @@
   --accent: hsl(var(--h) 95% 62%);
   --accent-soft: hsl(var(--h) 95% 62% / 0.18);
   --accent-glow: hsl(var(--h) 100% 55% / 0.55);
-  --glass: rgba(24, 20, 34, 0.42);
-  --glass-strong: rgba(18, 14, 28, 0.62);
-  --stroke: rgba(255, 255, 255, 0.14);
+  /* fixed UI accent of the reference player: hot pink for the row that is playing */
+  --hot: 338;
+  --hot-soft: hsl(338 100% 66%);
+  --amber: 30;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --glass: rgba(20, 17, 22, 0.46);
+  --glass-strong: rgba(14, 11, 16, 0.68);
+  --glass-pill: rgba(16, 13, 18, 0.72);
+  --stroke: rgba(255, 255, 255, 0.13);
+  --stroke-strong: rgba(255, 255, 255, 0.2);
 }
 
 * {
@@ -29,27 +36,29 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-outfit), "Segoe UI Light", system-ui, sans-serif;
+  font-family: var(--font-funnel), var(--font-outfit), "Segoe UI Light", system-ui, sans-serif;
 }
 
 /* ---------- glass ---------- */
 .glass {
+  /* the reference recipe: dark translucent plate, 24–40 px blur, 1 px light border,
+     a faint reflection along the top edge */
   background: var(--glass);
-  backdrop-filter: blur(28px) saturate(1.7);
-  -webkit-backdrop-filter: blur(28px) saturate(1.7);
+  backdrop-filter: blur(30px) saturate(1.5);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
   border: 1px solid var(--stroke);
   box-shadow:
-    0 20px 60px -20px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    0 24px 60px -24px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 .glass-strong {
   background: var(--glass-strong);
-  backdrop-filter: blur(40px) saturate(1.8);
-  -webkit-backdrop-filter: blur(40px) saturate(1.8);
-  border: 1px solid var(--stroke);
+  backdrop-filter: blur(38px) saturate(1.6);
+  -webkit-backdrop-filter: blur(38px) saturate(1.6);
+  border: 1px solid var(--stroke-strong);
   box-shadow:
-    0 30px 80px -20px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    0 30px 80px -24px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 /* Music-reactive neon stripes live outside the glass surface. */
@@ -1180,5 +1189,444 @@ input[type="range"].eq-band-slider:focus-visible::-moz-range-thumb {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* ========================================================================
+   Reference skin — the desktop player of iBaila, rebuilt for the web
+   (clock, Continue Playing column, glass cover flow, pill player, karaoke)
+   ======================================================================== */
+
+.font-lyric {
+  font-family: var(--font-lyrics), Georgia, "Times New Roman", serif;
+  font-variation-settings: "SOFT" 60, "WONK" 1;
+}
+
+/* ---------- clock: tall amber numerals, semi-transparent over the wallpaper ---------- */
+#clock .clock {
+  font-weight: 300;
+  color: hsl(var(--amber) 82% 62% / 0.86);
+  text-shadow:
+    0 0 40px hsl(var(--amber) 90% 55% / 0.28),
+    0 2px 30px rgba(0, 0, 0, 0.55);
+  letter-spacing: -0.02em;
+  line-height: 0.86;
+}
+#clock .clock-date {
+  color: hsl(var(--amber) 78% 66% / 0.85);
+  letter-spacing: 0.16em;
+}
+
+/* ---------- Continue Playing column ---------- */
+.cp-col {
+  position: fixed;
+  top: 16vh;
+  left: 3.2vw;
+  z-index: 12;
+  display: flex;
+  width: min(310px, 26vw);
+  height: min(54vh, 520px);
+  flex-direction: column;
+  /* the list dissolves towards the bottom, like the reference */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0 74%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0 74%, transparent 100%);
+}
+.cp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 10px;
+}
+.cp-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+.cp-sub {
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.5);
+}
+.cp-scroll {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 0 2px 40px;
+}
+.cp-scroll::-webkit-scrollbar {
+  display: none;
+}
+.cp-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  text-align: left;
+  transition: background 220ms var(--ease), transform 220ms var(--ease);
+}
+.cp-row:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.cp-row.is-active {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 34px -18px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+}
+.cp-row.is-active .cp-row-t {
+  color: var(--hot-soft);
+}
+.cp-row-t {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.9);
+}
+.cp-row-a {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.45);
+}
+.cp-thumb {
+  height: 30px;
+  width: 30px;
+  flex: none;
+  border-radius: 7px;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.9);
+}
+.cp-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  margin-left: auto;
+  padding-right: 2px;
+}
+.cp-bars i {
+  width: 2px;
+  border-radius: 2px;
+  background: var(--hot-soft);
+  animation: cp-bar 900ms ease-in-out infinite;
+}
+@keyframes cp-bar {
+  0%, 100% { height: 25%; opacity: 0.7; }
+  50% { height: 100%; opacity: 1; }
+}
+
+/* buttons do not inherit the page font on their own */
+.cf-card, .cf-dot, .cp-row, .dock-btn, .pill-btn, .pill-play {
+  font: inherit;
+}
+
+/* ---------- glass cover flow ---------- */
+.cf {
+  position: fixed;
+  left: 50%;
+  top: 48%;
+  z-index: 11;
+  width: min(1180px, 96vw);
+  height: 300px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  perspective: 1600px;
+  perspective-origin: 50% 42%;
+}
+.cf-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 164px;
+  padding: 5px 5px 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(12, 10, 14, 0.62);
+  backdrop-filter: blur(26px) saturate(1.4);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  box-shadow:
+    0 30px 60px -26px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    transform 620ms var(--ease),
+    opacity 320ms var(--ease),
+    box-shadow 320ms var(--ease);
+  transform-style: preserve-3d;
+}
+.cf-card.is-active {
+  width: 184px;
+  background: rgba(16, 13, 18, 0.72);
+  border-color: rgba(255, 255, 255, 0.2);
+  cursor: default;
+}
+.cf-card:not(.is-active):hover {
+  border-color: hsl(var(--h) 100% 78% / 0.5);
+}
+.cf-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.cf-cap {
+  padding: 6px 4px 8px;
+  text-align: left;
+}
+.cf-title {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #fff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cf-card.is-active .cf-title {
+  font-size: 13.5px;
+}
+.cf-sub {
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.5);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cf-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+.cf-dot {
+  height: 5px;
+  width: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  transition: all 300ms var(--ease);
+  cursor: pointer;
+}
+.cf-dot.is-on {
+  width: 17px;
+  background: #fff;
+}
+
+/* ---------- round glass buttons (search · light · clear the desk) ---------- */
+.dock-row {
+  position: fixed;
+  right: 3vw;
+  bottom: 104px;
+  z-index: 14;
+  display: flex;
+  gap: 9px;
+}
+.dock-btn {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  width: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(14, 11, 16, 0.6);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.9);
+  transition: all 220ms var(--ease);
+  cursor: pointer;
+}
+.dock-btn:hover {
+  background: rgba(40, 34, 44, 0.75);
+  color: #fff;
+  transform: translateY(-1px);
+}
+.dock-btn.on {
+  color: var(--hot-soft);
+  border-color: hsl(338 100% 70% / 0.5);
+}
+
+/* ---------- pill player ---------- */
+.pill {
+  border-radius: 22px;
+  background: var(--glass-pill);
+  backdrop-filter: blur(34px) saturate(1.6);
+  -webkit-backdrop-filter: blur(34px) saturate(1.6);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 26px 60px -24px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.pill-btn {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  width: 30px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.82);
+  transition: color 200ms, background 200ms, transform 200ms;
+  cursor: pointer;
+}
+.pill-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+.pill-btn.on {
+  color: var(--hot-soft);
+}
+.pill-play {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  width: 34px;
+  border-radius: 999px;
+  color: #fff;
+  cursor: pointer;
+}
+.pill-play:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.pill-src {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  width: 30px;
+  border-radius: 999px;
+  background: hsl(var(--hot) 88% 52%);
+  color: #fff;
+  box-shadow: 0 8px 20px -8px hsl(var(--hot) 90% 50% / 0.9);
+  cursor: pointer;
+}
+.pill-meta {
+  min-width: 0;
+  flex: 1;
+}
+.pill-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #fff;
+}
+.pill-sub {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.5);
+}
+.pill-progress {
+  position: relative;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  overflow: hidden;
+}
+.pill-progress > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+}
+.pill-progress:hover {
+  height: 5px;
+}
+
+/* ---------- karaoke lyrics: heavy serif, the sung word in yellow ---------- */
+.karaoke {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 0 6vw 12vh;
+  pointer-events: none;
+  text-align: center;
+}
+.k-line {
+  font-family: var(--font-lyrics), Georgia, serif;
+  font-weight: 900;
+  font-size: clamp(30px, 4.6vw, 68px);
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-wrap: balance;
+  text-shadow: 0 4px 26px rgba(0, 0, 0, 0.85), 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.k-line.is-next {
+  opacity: 0.34;
+  transform: scale(0.94);
+  filter: blur(0.3px);
+}
+.k-line.is-prev {
+  opacity: 0.26;
+  transform: scale(0.9);
+}
+.k-word {
+  display: inline-block;
+  color: rgba(255, 255, 255, 0.92);
+  transition: color 180ms linear, text-shadow 180ms linear, transform 260ms var(--ease);
+}
+.k-word.is-on {
+  color: #ffd84d;
+  text-shadow: 0 0 26px rgba(255, 216, 77, 0.5), 0 4px 26px rgba(0, 0, 0, 0.8);
+  transform: translateY(-0.02em) scale(1.02);
+}
+.k-empty {
+  padding: 10px 18px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.4);
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* ---------- clear the desk: only the wallpaper and the player stay ---------- */
+.desk-clear #top,
+.desk-clear #clock,
+.desk-clear .cp-col,
+.desk-clear .cf,
+.desk-clear .dock-row,
+.desk-clear .beat-note {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 500ms var(--ease);
+}
+.desk-clear #bar {
+  transition: opacity 500ms var(--ease);
+}
+.no-light .edge-glow,
+.no-light .stage-border,
+.no-light .floor-glow {
+  opacity: 0 !important;
+}
+
+/* mobile: the desktop furniture steps aside, the pill and the clock stay */
+@media (max-width: 1023px) {
+  .cp-col,
+  .dock-row {
+    display: none;
+  }
+  /* one card, like a record on the desk — the fan needs a wide screen */
+  .cf {
+    top: 44%;
+    height: 240px;
+  }
+  .cf-card:not(.is-active) {
+    display: none;
+  }
+  .cf-card.is-active {
+    width: min(168px, 42vw);
+  }
+  .cf-dots {
+    display: none;
+  }
+  .karaoke .k-line {
+    font-size: clamp(24px, 7vw, 40px);
   }
 }
